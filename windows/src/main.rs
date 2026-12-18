@@ -25,7 +25,7 @@ mod windows_app {
 
     use bluetooth::{find_preferred_connected_device, RfcommTransport, TransportEvent};
     use tao::dpi::{LogicalPosition, LogicalSize};
-    use tao::event::{Event, WindowEvent};
+    use tao::event::{Event, StartCause, WindowEvent};
     use tao::event_loop::{ControlFlow, EventLoopBuilder};
     use tao::platform::windows::{WindowBuilderExtWindows, WindowExtWindows};
     use tao::window::{Window, WindowBuilder};
@@ -35,10 +35,11 @@ mod windows_app {
     use windows_sys::Win32::Graphics::Dwm::{DwmExtendFrameIntoClientArea, DwmSetWindowAttribute};
     use windows_sys::Win32::UI::Controls::MARGINS;
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        GetWindowLongPtrW, SetWindowLongPtrW, SystemParametersInfoW, GWL_EXSTYLE, SPI_GETWORKAREA,
-        WS_EX_TOOLWINDOW,
+        GetAncestor, GetForegroundWindow, GetWindow, GetWindowLongPtrW, IsChild,
+        SetForegroundWindow, SetWindowLongPtrW, SystemParametersInfoW, GA_ROOTOWNER, GWL_EXSTYLE,
+        GW_OWNER, SPI_GETWORKAREA, WS_EX_TOOLWINDOW,
     };
-    use wry::WebViewBuilder;
+    use wry::{WebView, WebViewBuilder};
 
     const PANEL_WIDTH: f64 = 392.0;
 
@@ -57,6 +58,8 @@ mod windows_app {
         Ready,
         #[serde(rename = "resize")]
         Resize { height: f64 },
+        #[serde(rename = "close")]
+        Close,
         #[serde(rename = "reconnect")]
         Reconnect,
         #[serde(rename = "preview")]
@@ -117,6 +120,7 @@ mod windows_app {
 
         let tray_icon: TrayIcon = TrayIconBuilder::new()
             .with_menu(Box::new(tray_menu))
+            .with_menu_on_left_click(false)
             .with_tooltip("MacLink — realme Buds T310")
             .with_icon(build_tray_icon())
             .build()
@@ -139,6 +143,7 @@ mod windows_app {
         let ipc_proxy = proxy.clone();
         let webview = WebViewBuilder::new()
             .with_transparent(true)
+            .with_focused(false)
             .with_html(html)
             .with_ipc_handler(move |req| {
                 let _ = ipc_proxy.send_event(UserEvent::Ipc(req.body().to_string()));
@@ -221,14 +226,16 @@ mod windows_app {
             std::thread::spawn(move || connect_and_sync(&tr, &st, &tx, &pr));
         }
 
+        let hwnd = window.hwnd() as HWND;
         let mut is_visible = false;
+        let mut should_exit = false;
         let mut current_height: f64 = 250.0;
-        let mut last_auto_hide = Instant::now() - Duration::from_secs(10);
+        let mut last_auto_hide: Option<Instant> = None;
+        let mut opened_at: Option<Instant> = None;
+        let mut suppress_next_left_up = false;
         let mut last_tray_rect: Option<tray_icon::Rect> = None;
 
         event_loop.run(move |event, _, control_flow| {
-            *control_flow = ControlFlow::Wait;
-
             match event {
                 Event::UserEvent(UserEvent::Tray(TrayIconEvent::Click {
                     button: MouseButton::Left,
@@ -237,16 +244,51 @@ mod windows_app {
                     ..
                 })) => {
                     last_tray_rect = Some(rect);
+                    // Hide on press if already open so the matching release doesn't reopen it.
                     if is_visible {
-                        is_visible = false;
-                        window.set_visible(false);
-                        let _ = webview.evaluate_script("window.resetToMainCollapsed()");
-                    } else if last_auto_hide.elapsed() > Duration::from_millis(220) {
-                        let _ = webview.evaluate_script("window.resetToMainCollapsed()");
-                        position_above_tray(&window, PANEL_WIDTH, current_height, last_tray_rect);
-                        window.set_visible(true);
-                        window.set_focus();
-                        is_visible = true;
+                        suppress_next_left_up = true;
+                        hide_flyout(
+                            &window,
+                            &webview,
+                            &mut is_visible,
+                            &mut opened_at,
+                            &mut last_auto_hide,
+                            false,
+                        );
+                    } else {
+                        suppress_next_left_up = false;
+                    }
+                }
+                Event::UserEvent(UserEvent::Tray(TrayIconEvent::Click {
+                    button: MouseButton::Left,
+                    button_state: MouseButtonState::Up,
+                    rect,
+                    ..
+                })) => {
+                    last_tray_rect = Some(rect);
+                    if suppress_next_left_up {
+                        suppress_next_left_up = false;
+                    } else if is_visible {
+                        hide_flyout(
+                            &window,
+                            &webview,
+                            &mut is_visible,
+                            &mut opened_at,
+                            &mut last_auto_hide,
+                            false,
+                        );
+                    } else if last_auto_hide
+                        .map_or(true, |t| t.elapsed() > Duration::from_millis(350))
+                    {
+                        show_flyout(
+                            &window,
+                            &webview,
+                            hwnd,
+                            current_height,
+                            last_tray_rect,
+                            &mut is_visible,
+                            &mut opened_at,
+                        );
 
                         let tr = Arc::clone(&transport);
                         let st = Arc::clone(&state);
@@ -257,6 +299,7 @@ mod windows_app {
                 Event::UserEvent(UserEvent::Menu(ev)) => {
                     if ev.id == menu_quit.id() {
                         transport.close();
+                        should_exit = true;
                         *control_flow = ControlFlow::Exit;
                     } else if ev.id == menu_reconnect.id() {
                         state.lock().unwrap().is_preview = false;
@@ -285,14 +328,30 @@ mod windows_app {
                     }
                 }
                 Event::UserEvent(UserEvent::Ipc(raw)) => {
-                    if let Ok(IpcCmd::Resize { height }) = serde_json::from_str::<IpcCmd>(&raw) {
-                        let clamped = height.clamp(160.0, 740.0);
-                        if (clamped - current_height).abs() > 1.0 {
-                            current_height = clamped;
-                            position_above_tray(&window, PANEL_WIDTH, current_height, last_tray_rect);
+                    match serde_json::from_str::<IpcCmd>(&raw) {
+                        Ok(IpcCmd::Resize { height }) => {
+                            let clamped = height.clamp(160.0, 740.0);
+                            if (clamped - current_height).abs() > 1.0 {
+                                current_height = clamped;
+                                position_above_tray(
+                                    &window,
+                                    PANEL_WIDTH,
+                                    current_height,
+                                    last_tray_rect,
+                                );
+                            }
                         }
-                    } else {
-                        handle_ipc(&raw, &transport, &state, &tx_evt, &proxy);
+                        Ok(IpcCmd::Close) => {
+                            hide_flyout(
+                                &window,
+                                &webview,
+                                &mut is_visible,
+                                &mut opened_at,
+                                &mut last_auto_hide,
+                                false,
+                            );
+                        }
+                        _ => handle_ipc(&raw, &transport, &state, &tx_evt, &proxy),
                     }
                 }
                 Event::UserEvent(UserEvent::SyncUi) => {
@@ -309,17 +368,100 @@ mod windows_app {
                 Event::WindowEvent {
                     event: WindowEvent::Focused(false),
                     ..
-                } => {
-                    if is_visible {
-                        last_auto_hide = Instant::now();
-                        is_visible = false;
-                        window.set_visible(false);
-                        let _ = webview.evaluate_script("window.resetToMainCollapsed()");
+                }
+                | Event::NewEvents(StartCause::ResumeTimeReached { .. }) => {
+                    if should_auto_hide(is_visible, opened_at, hwnd) {
+                        hide_flyout(
+                            &window,
+                            &webview,
+                            &mut is_visible,
+                            &mut opened_at,
+                            &mut last_auto_hide,
+                            true,
+                        );
                     }
                 }
                 _ => {}
             }
+
+            if !should_exit {
+                *control_flow = if is_visible {
+                    ControlFlow::WaitUntil(Instant::now() + Duration::from_millis(80))
+                } else {
+                    ControlFlow::Wait
+                };
+            }
         });
+    }
+
+    fn show_flyout(
+        window: &Window,
+        webview: &WebView,
+        hwnd: HWND,
+        current_height: f64,
+        last_tray_rect: Option<tray_icon::Rect>,
+        is_visible: &mut bool,
+        opened_at: &mut Option<Instant>,
+    ) {
+        let _ = webview.evaluate_script(
+            "if (window.resetToMainCollapsed) window.resetToMainCollapsed()",
+        );
+        position_above_tray(window, PANEL_WIDTH, current_height, last_tray_rect);
+        window.set_visible(true);
+        window.set_focus();
+        unsafe {
+            let _ = SetForegroundWindow(hwnd);
+        }
+        *is_visible = true;
+        *opened_at = Some(Instant::now());
+    }
+
+    fn hide_flyout(
+        window: &Window,
+        webview: &WebView,
+        is_visible: &mut bool,
+        opened_at: &mut Option<Instant>,
+        last_auto_hide: &mut Option<Instant>,
+        auto: bool,
+    ) {
+        if !*is_visible {
+            return;
+        }
+        if auto {
+            *last_auto_hide = Some(Instant::now());
+        }
+        *is_visible = false;
+        *opened_at = None;
+        window.set_visible(false);
+        let _ = webview.evaluate_script(
+            "if (window.resetToMainCollapsed) window.resetToMainCollapsed()",
+        );
+    }
+
+    /// Returns true while our flyout window, its WebView2 child HWND, or an owned popup
+    /// (such as a `<select>` dropdown) holds foreground activation.
+    fn is_flyout_foreground(hwnd: HWND) -> bool {
+        unsafe {
+            let fg = GetForegroundWindow();
+            if fg.is_null() {
+                return false;
+            }
+            if fg == hwnd || IsChild(hwnd, fg) != 0 {
+                return true;
+            }
+            let root_owner = GetAncestor(fg, GA_ROOTOWNER);
+            if root_owner == hwnd || (!root_owner.is_null() && IsChild(hwnd, root_owner) != 0) {
+                return true;
+            }
+            let owner = GetWindow(fg, GW_OWNER);
+            !owner.is_null() && (owner == hwnd || IsChild(hwnd, owner) != 0)
+        }
+    }
+
+    fn should_auto_hide(is_visible: bool, opened_at: Option<Instant>, hwnd: HWND) -> bool {
+        is_visible
+            && opened_at.map_or(false, |t| t.elapsed() >= Duration::from_millis(200))
+            && !is_flyout_foreground(hwnd)
     }
 
     fn build_html() -> String {
@@ -353,21 +495,26 @@ mod windows_app {
         }
     }
 
-    fn position_above_tray(
-        window: &Window,
+    fn compute_flyout_origin(
+        work: RECT,
+        scale: f64,
         logical_w: f64,
         logical_h: f64,
         tray_rect: Option<tray_icon::Rect>,
-    ) {
-        let scale = window.scale_factor();
-        let mut work: RECT = unsafe { std::mem::zeroed() };
-        let ok = unsafe { SystemParametersInfoW(SPI_GETWORKAREA, 0, (&mut work as *mut RECT).cast(), 0) };
-        let work_left = if ok != 0 { work.left as f64 / scale } else { 0.0 };
-        let work_right = if ok != 0 { work.right as f64 / scale } else { 1920.0 };
-        let work_bottom = if ok != 0 { work.bottom as f64 / scale } else { 1032.0 };
+    ) -> (f64, f64) {
+        let work_left = work.left as f64 / scale;
+        let work_right = work.right as f64 / scale;
+        let work_bottom = work.bottom as f64 / scale;
         let margin = 12.0;
 
-        let ideal_x = if let Some(r) = tray_rect {
+        let valid_rect = tray_rect.filter(|r| {
+            r.size.width > 0
+                && r.size.height > 0
+                && r.position.x >= work.left as f64
+                && r.position.x <= work.right as f64
+        });
+
+        let ideal_x = if let Some(r) = valid_rect {
             let center_px = r.position.x + (r.size.width as f64 / 2.0);
             (center_px / scale) - (logical_w / 2.0)
         } else {
@@ -377,6 +524,27 @@ mod windows_app {
             .max(work_left + margin)
             .min(work_right - logical_w - margin);
         let y = (work_bottom - logical_h - margin).max(8.0);
+        (x, y)
+    }
+
+    fn position_above_tray(
+        window: &Window,
+        logical_w: f64,
+        logical_h: f64,
+        tray_rect: Option<tray_icon::Rect>,
+    ) {
+        let scale = window.scale_factor();
+        let mut work: RECT = unsafe { std::mem::zeroed() };
+        let ok = unsafe { SystemParametersInfoW(SPI_GETWORKAREA, 0, (&mut work as *mut RECT).cast(), 0) };
+        if ok == 0 {
+            work = RECT {
+                left: 0,
+                top: 0,
+                right: (1920.0 * scale) as i32,
+                bottom: (1032.0 * scale) as i32,
+            };
+        }
+        let (x, y) = compute_flyout_origin(work, scale, logical_w, logical_h, tray_rect);
         window.set_inner_size(LogicalSize::new(logical_w, logical_h));
         window.set_outer_position(LogicalPosition::new(x, y));
     }
@@ -799,7 +967,7 @@ mod windows_app {
                         let _ = tr.request(cmd::GESTURES_WRITE, payload, Duration::from_secs(2));
                     }
                 }
-                IpcCmd::Resize { .. } => {}
+                IpcCmd::Resize { .. } | IpcCmd::Close => {}
             }
             let _ = pr.send_event(UserEvent::SyncUi);
         });
@@ -819,5 +987,42 @@ mod windows_app {
             out.push(if chunk.len() > 2 { TBL[(n & 63) as usize] as char } else { '=' });
         }
         out
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn flyout_origin_ignores_empty_tray_rect() {
+            let work = RECT {
+                left: 0,
+                top: 0,
+                right: 1920,
+                bottom: 1032,
+            };
+            let empty_rect = tray_icon::Rect::default();
+            let (x, y) = compute_flyout_origin(work, 1.0, 392.0, 250.0, Some(empty_rect));
+            assert_eq!(x, 1920.0 - 392.0 - 12.0);
+            assert_eq!(y, 1032.0 - 250.0 - 12.0);
+        }
+
+        #[test]
+        fn flyout_origin_centers_over_tray_icon_and_clamps() {
+            let work = RECT {
+                left: 0,
+                top: 0,
+                right: 1920,
+                bottom: 1032,
+            };
+            let mut icon_rect = tray_icon::Rect::default();
+            icon_rect.position.x = 1780.0;
+            icon_rect.position.y = 1040.0;
+            icon_rect.size.width = 24;
+            icon_rect.size.height = 24;
+            let (x, y) = compute_flyout_origin(work, 1.0, 392.0, 250.0, Some(icon_rect));
+            assert_eq!(x, 1920.0 - 392.0 - 12.0);
+            assert_eq!(y, 1032.0 - 250.0 - 12.0);
+        }
     }
 }
