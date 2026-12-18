@@ -56,6 +56,7 @@ final class MacLinkAppDelegate: NSObject, NSApplicationDelegate {
     private var cancellables = Set<AnyCancellable>()
     private var globalClickMonitor: Any?
     private var localEventMonitor: Any?
+    private var lastAutoDismissTime: TimeInterval = 0
 
     private let controller = BudsController()
     private let audioEngine = AmbientAudioEngine()
@@ -75,7 +76,7 @@ final class MacLinkAppDelegate: NSObject, NSApplicationDelegate {
             button.imagePosition = .imageLeading
             button.target = self
             button.action = #selector(handleStatusItemClick(_:))
-            button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+            button.sendAction(on: [.leftMouseDown, .rightMouseUp])
         }
 
         let rootView = PopoverRootView(controller: controller, audioEngine: audioEngine) { [weak self] size in
@@ -179,7 +180,7 @@ final class MacLinkAppDelegate: NSObject, NSApplicationDelegate {
     private func togglePanel() {
         if panel.isVisible {
             closePanel()
-        } else {
+        } else if Date.timeIntervalSinceReferenceDate - lastAutoDismissTime > 0.15 {
             openPanel()
         }
     }
@@ -197,11 +198,21 @@ final class MacLinkAppDelegate: NSObject, NSApplicationDelegate {
         installDismissMonitors()
     }
 
-    private func closePanel() {
+    private func closePanel(autoDismissed: Bool = false) {
+        if autoDismissed {
+            lastAutoDismissTime = Date.timeIntervalSinceReferenceDate
+        }
         removeDismissMonitors()
         panel.orderOut(nil)
         controller.activeScreen = .main
         controller.isExpanded = false
+    }
+
+    private func isMouseInsideStatusButton(_ screenPoint: NSPoint) -> Bool {
+        guard let button = statusItem.button, let buttonWindow = button.window else { return false }
+        let rectInWin = button.convert(button.bounds, to: nil)
+        let rectOnScreen = buttonWindow.convertToScreen(rectInWin)
+        return rectOnScreen.contains(screenPoint)
     }
 
     private func positionPanel(below button: NSStatusBarButton, height: CGFloat) {
@@ -236,8 +247,12 @@ final class MacLinkAppDelegate: NSObject, NSApplicationDelegate {
     private func installDismissMonitors() {
         removeDismissMonitors()
         globalClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+            let point = NSEvent.mouseLocation
             Task { @MainActor [weak self] in
-                self?.closePanel()
+                guard let self else { return }
+                if !self.isMouseInsideStatusButton(point) {
+                    self.closePanel(autoDismissed: true)
+                }
             }
         }
         localEventMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .keyDown]) { [weak self] event in
@@ -247,11 +262,11 @@ final class MacLinkAppDelegate: NSObject, NSApplicationDelegate {
                 return nil
             }
             if event.type == .leftMouseDown || event.type == .rightMouseDown {
-                if event.window == self.statusItem.button?.window {
+                if event.window == self.statusItem.button?.window || self.isMouseInsideStatusButton(NSEvent.mouseLocation) {
                     return event
                 }
                 if event.window != self.panel {
-                    self.closePanel()
+                    self.closePanel(autoDismissed: true)
                 }
             }
             return event
@@ -271,7 +286,7 @@ final class MacLinkAppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func handleAppResignActive() {
         if panel.isVisible {
-            closePanel()
+            closePanel(autoDismissed: true)
         }
     }
 
