@@ -152,5 +152,8 @@ final class ProtocolTests: XCTestCase {
         XCTAssertEqual(controller.visibleRightBatteryText, "R 100%")
         XCTAssertNil(controller.visibleCaseBatteryText)
         XCTAssertEqual(controller.menuBarBatteryLabel, "100%")
+        XCTAssertFalse(controller.isExpanded)
+        controller.isExpanded.toggle()
+        XCTAssertTrue(controller.isExpanded)
     }
 }

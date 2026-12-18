@@ -38,6 +38,7 @@ public enum AppScreen: Hashable, Sendable {
 @MainActor
 public final class BudsController: ObservableObject {
     @Published public var activeScreen: AppScreen = .main
+    @Published public var isExpanded: Bool = false
     @Published public private(set) var connectionStatus: ConnectionStatus = .disconnected
     @Published public var isPreviewMode: Bool = false
     @Published public var statusBanner: String?

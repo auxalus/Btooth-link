@@ -186,8 +186,11 @@ final class MacLinkAppDelegate: NSObject, NSApplicationDelegate {
 
     private func openPanel() {
         guard let button = statusItem.button else { return }
+        controller.activeScreen = .main
+        controller.isExpanded = false
         controller.refreshLiveStatus()
-        let targetHeight = max(200, hostingView.fittingSize.height)
+        hostingView.layoutSubtreeIfNeeded()
+        let targetHeight = max(180, hostingView.fittingSize.height)
         positionPanel(below: button, height: targetHeight)
         NSApp.activate(ignoringOtherApps: true)
         panel.makeKeyAndOrderFront(nil)
@@ -197,6 +200,8 @@ final class MacLinkAppDelegate: NSObject, NSApplicationDelegate {
     private func closePanel() {
         removeDismissMonitors()
         panel.orderOut(nil)
+        controller.activeScreen = .main
+        controller.isExpanded = false
     }
 
     private func positionPanel(below button: NSStatusBarButton, height: CGFloat) {
@@ -218,12 +223,14 @@ final class MacLinkAppDelegate: NSObject, NSApplicationDelegate {
     private func resizePanelIfVisible(contentHeight: CGFloat) {
         guard panel.isVisible, contentHeight > 40 else { return }
         let current = panel.frame
+        guard abs(current.height - contentHeight) > 0.5 else { return }
         let newY = current.maxY - contentHeight
-        panel.setFrame(
-            NSRect(x: current.origin.x, y: newY, width: panelWidth, height: contentHeight),
-            display: true,
-            animate: true
-        )
+        let targetFrame = NSRect(x: current.origin.x, y: newY, width: panelWidth, height: contentHeight)
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = 0.18
+            ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            panel.animator().setFrame(targetFrame, display: true)
+        }
     }
 
     private func installDismissMonitors() {

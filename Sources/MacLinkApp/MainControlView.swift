@@ -36,9 +36,47 @@ struct MainControlView: View {
 
             deviceHeaderCard
             noiseControlCard
-            soundEffectsCard
-            deviceAndModesCard
+
+            if controller.isExpanded {
+                VStack(spacing: 12) {
+                    soundEffectsCard
+                    deviceAndModesCard
+                }
+                .clipped()
+                .transition(.opacity)
+            }
+
+            expandCollapseBar
         }
+    }
+
+    private var expandCollapseBar: some View {
+        Button {
+            withAnimation(.easeOut(duration: 0.18)) {
+                controller.isExpanded.toggle()
+            }
+        } label: {
+            HStack {
+                Spacer()
+                Image(systemName: controller.isExpanded ? "chevron.up" : "chevron.down")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(MacLinkTheme.onSurfaceVariant(scheme))
+                Spacer()
+            }
+            .frame(height: 24)
+            .frame(maxWidth: .infinity)
+            .background(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(MacLinkTheme.cardBackground(scheme))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(MacLinkTheme.cardBorder(scheme), lineWidth: 0.75)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(controller.isExpanded ? "Show fewer controls" : "Show more controls")
     }
 
     // MARK: - Device Header Card
