@@ -4,62 +4,62 @@ import SwiftUI
 import MacLinkKit
 
 struct PopoverRootView: View {
-    @Environment(\.colorScheme) private var scheme
     @ObservedObject var controller: BudsController
     @ObservedObject var audioEngine: AmbientAudioEngine
+    var onLayoutSizeChange: ((CGSize) -> Void)?
 
     var body: some View {
-        ZStack {
-            VisualEffectBackdrop()
-            MacLinkTheme.surfaceOverlay(scheme)
-
-            Group {
-                switch controller.activeScreen {
-                case .main:
-                    MainControlView(controller: controller)
-                case .eq:
-                    EQModeView(controller: controller)
-                case .spatial:
-                    SpatialAudioView(controller: controller, audioEngine: audioEngine)
-                case .dualDevice:
-                    DualDeviceView(controller: controller)
-                case .mindFlow:
-                    MindFlowView(controller: controller, audioEngine: audioEngine)
-                case .fitTest:
-                    FitTestView(controller: controller)
-                case .gestures:
-                    GesturesView(controller: controller)
-                }
+        Group {
+            switch controller.activeScreen {
+            case .main:
+                MainControlView(controller: controller)
+            case .eq:
+                EQModeView(controller: controller)
+            case .spatial:
+                SpatialAudioView(controller: controller, audioEngine: audioEngine)
+            case .dualDevice:
+                DualDeviceView(controller: controller)
+            case .mindFlow:
+                MindFlowView(controller: controller, audioEngine: audioEngine)
+            case .fitTest:
+                FitTestView(controller: controller)
+            case .gestures:
+                GesturesView(controller: controller)
             }
-            .padding(16)
         }
+        .padding(16)
         .frame(width: 392)
         .fixedSize(horizontal: false, vertical: true)
+        .background(
+            GeometryReader { proxy in
+                Color.clear
+                    .onAppear { onLayoutSizeChange?(proxy.size) }
+                    .onChange(of: proxy.size) { _, newSize in
+                        onLayoutSizeChange?(newSize)
+                    }
+            }
+        )
     }
 }
 
-struct VisualEffectBackdrop: NSViewRepresentable {
-    func makeNSView(context: Context) -> NSVisualEffectView {
-        let view = NSVisualEffectView()
-        view.material = .hudWindow
-        view.blendingMode = .behindWindow
-        view.state = .active
-        return view
-    }
-
-    func updateNSView(_ nsView: NSVisualEffectView, context: Context) {}
+final class FloatingDropdownPanel: NSPanel {
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { false }
 }
 
 @main
 @MainActor
-final class MacLinkAppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
+final class MacLinkAppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem!
-    private var popover: NSPopover!
-    private var hostingController: NSHostingController<PopoverRootView>!
+    private var panel: FloatingDropdownPanel!
+    private var hostingView: NSHostingView<PopoverRootView>!
     private var cancellables = Set<AnyCancellable>()
+    private var globalClickMonitor: Any?
+    private var localEventMonitor: Any?
 
     private let controller = BudsController()
     private let audioEngine = AmbientAudioEngine()
+    private let panelWidth: CGFloat = 392
 
     static func main() {
         let app = NSApplication.shared
@@ -78,18 +78,67 @@ final class MacLinkAppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelega
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
         }
 
-        let rootView = PopoverRootView(controller: controller, audioEngine: audioEngine)
-        hostingController = NSHostingController(rootView: rootView)
-        hostingController.sizingOptions = [.preferredContentSize]
+        let rootView = PopoverRootView(controller: controller, audioEngine: audioEngine) { [weak self] size in
+            self?.resizePanelIfVisible(contentHeight: size.height)
+        }
+        hostingView = NSHostingView(rootView: rootView)
+        hostingView.wantsLayer = true
+        hostingView.layer?.backgroundColor = NSColor.clear.cgColor
 
-        popover = NSPopover()
-        popover.behavior = .transient
-        popover.animates = true
-        popover.delegate = self
-        popover.contentViewController = hostingController
+        let initialSize = hostingView.fittingSize
+        panel = FloatingDropdownPanel(
+            contentRect: NSRect(x: 0, y: 0, width: panelWidth, height: max(200, initialSize.height)),
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false
+        )
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = true
+        panel.level = .popUpMenu
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
+        panel.isMovable = false
+        panel.hidesOnDeactivate = false
+
+        let container = makeGlassContainer(wrapping: hostingView)
+        panel.contentView = container
+
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleAppResignActive),
+            name: NSApplication.didResignActiveNotification,
+            object: nil
+        )
 
         bindMenuBarBadge()
         controller.start()
+    }
+
+    private func makeGlassContainer(wrapping content: NSView) -> NSView {
+        if #available(macOS 26.0, *) {
+            let glass = NSGlassEffectView()
+            glass.style = .regular
+            glass.cornerRadius = 20
+            glass.contentView = content
+            return glass
+        } else {
+            let vfx = NSVisualEffectView()
+            vfx.material = .popover
+            vfx.blendingMode = .behindWindow
+            vfx.state = .active
+            vfx.wantsLayer = true
+            vfx.layer?.cornerRadius = 20
+            vfx.layer?.masksToBounds = true
+            content.translatesAutoresizingMaskIntoConstraints = false
+            vfx.addSubview(content)
+            NSLayoutConstraint.activate([
+                content.leadingAnchor.constraint(equalTo: vfx.leadingAnchor),
+                content.trailingAnchor.constraint(equalTo: vfx.trailingAnchor),
+                content.topAnchor.constraint(equalTo: vfx.topAnchor),
+                content.bottomAnchor.constraint(equalTo: vfx.bottomAnchor),
+            ])
+            return vfx
+        }
     }
 
     private func bindMenuBarBadge() {
@@ -121,30 +170,110 @@ final class MacLinkAppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelega
 
     @objc private func handleStatusItemClick(_ sender: NSStatusBarButton) {
         guard let event = NSApp.currentEvent else {
-            togglePopover()
+            togglePanel()
             return
         }
         if event.type == .rightMouseUp || event.modifierFlags.contains(.control) {
             showContextMenu()
         } else {
-            togglePopover()
+            togglePanel()
         }
     }
 
-    private func togglePopover() {
-        guard let button = statusItem.button else { return }
-        if popover.isShown {
-            popover.performClose(nil)
+    private func togglePanel() {
+        if panel.isVisible {
+            closePanel()
         } else {
-            NSApp.activate(ignoringOtherApps: true)
-            popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-            popover.contentViewController?.view.window?.makeKey()
+            openPanel()
+        }
+    }
+
+    private func openPanel() {
+        guard let button = statusItem.button else { return }
+        let targetHeight = max(200, hostingView.fittingSize.height)
+        positionPanel(below: button, height: targetHeight)
+        NSApp.activate(ignoringOtherApps: true)
+        panel.makeKeyAndOrderFront(nil)
+        installDismissMonitors()
+    }
+
+    private func closePanel() {
+        removeDismissMonitors()
+        panel.orderOut(nil)
+    }
+
+    private func positionPanel(below button: NSStatusBarButton, height: CGFloat) {
+        guard let buttonWindow = button.window else { return }
+        let buttonRectInWin = button.convert(button.bounds, to: nil)
+        let buttonRectOnScreen = buttonWindow.convertToScreen(buttonRectInWin)
+        let screenFrame = (buttonWindow.screen ?? NSScreen.main)?.visibleFrame
+            ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
+
+        let idealX = buttonRectOnScreen.midX - (panelWidth / 2)
+        let clampedX = min(
+            max(screenFrame.minX + 8, idealX),
+            screenFrame.maxX - panelWidth - 8
+        )
+        let y = buttonRectOnScreen.minY - 6 - height
+        panel.setFrame(NSRect(x: clampedX, y: y, width: panelWidth, height: height), display: true)
+    }
+
+    private func resizePanelIfVisible(contentHeight: CGFloat) {
+        guard panel.isVisible, contentHeight > 40 else { return }
+        let current = panel.frame
+        let newY = current.maxY - contentHeight
+        panel.setFrame(
+            NSRect(x: current.origin.x, y: newY, width: panelWidth, height: contentHeight),
+            display: true,
+            animate: true
+        )
+    }
+
+    private func installDismissMonitors() {
+        removeDismissMonitors()
+        globalClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.closePanel()
+            }
+        }
+        localEventMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .keyDown]) { [weak self] event in
+            guard let self, self.panel.isVisible else { return event }
+            if event.type == .keyDown && event.keyCode == 53 { // Escape
+                self.closePanel()
+                return nil
+            }
+            if event.type == .leftMouseDown || event.type == .rightMouseDown {
+                if event.window == self.statusItem.button?.window {
+                    return event
+                }
+                if event.window != self.panel {
+                    self.closePanel()
+                }
+            }
+            return event
+        }
+    }
+
+    private func removeDismissMonitors() {
+        if let globalClickMonitor {
+            NSEvent.removeMonitor(globalClickMonitor)
+            self.globalClickMonitor = nil
+        }
+        if let localEventMonitor {
+            NSEvent.removeMonitor(localEventMonitor)
+            self.localEventMonitor = nil
+        }
+    }
+
+    @objc private func handleAppResignActive() {
+        if panel.isVisible {
+            closePanel()
         }
     }
 
     private func showContextMenu() {
-        if popover.isShown {
-            popover.performClose(nil)
+        if panel.isVisible {
+            closePanel()
         }
         let menu = NSMenu()
         let statusLine = NSMenuItem(
