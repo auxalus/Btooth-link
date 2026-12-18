@@ -83,6 +83,7 @@ public final class BudsController: ObservableObject {
     private var connectTask: Task<Void, Never>?
     private var fitTimeoutTask: Task<Void, Never>?
     private var bannerTask: Task<Void, Never>?
+    private var wearRefreshTask: Task<Void, Never>?
     private var pollTimer: Timer?
 
     public init() {
@@ -91,12 +92,14 @@ public final class BudsController: ObservableObject {
 
     public var menuBarBatteryLabel: String {
         if connectionStatus == .preview {
+            let visible = [visibleLeftBatteryValue, visibleRightBatteryValue].compactMap { $0 }
+            if let minBud = visible.min() { return "\(minBud)%" }
             return "\(leftBattery ?? 100)%"
         }
         guard connectionStatus == .connected else {
             return ""
         }
-        let budLevels = [leftBattery, rightBattery].compactMap { $0 }.filter { $0 > 0 }
+        let budLevels = [visibleLeftBatteryValue, visibleRightBatteryValue].compactMap { $0 }
         if let minBud = budLevels.min() {
             return "\(minBud)%"
         }
@@ -130,22 +133,57 @@ public final class BudsController: ObservableObject {
         return dualDeviceEnabled ? "Enabled" : "Off"
     }
 
-    public var displayLeftBattery: String {
-        guard let leftBattery, leftBattery > 0 else { return "L --" }
-        return leftCharging ? "L \(leftBattery)%⚡" : "L \(leftBattery)%"
+    public var visibleLeftBatteryValue: Int? {
+        guard let leftBattery, leftBattery > 0 else { return nil }
+        let leftInBox = isBudInBox(part: 1, charging: leftCharging)
+        let rightOut = (rightBattery ?? 0) > 0 && !isBudInBox(part: 2, charging: rightCharging)
+        if leftInBox && rightOut { return nil }
+        return leftBattery
     }
 
-    public var displayRightBattery: String {
-        guard let rightBattery, rightBattery > 0 else { return "R --" }
-        return rightCharging ? "R \(rightBattery)%⚡" : "R \(rightBattery)%"
+    public var visibleRightBatteryValue: Int? {
+        guard let rightBattery, rightBattery > 0 else { return nil }
+        let rightInBox = isBudInBox(part: 2, charging: rightCharging)
+        let leftOut = (leftBattery ?? 0) > 0 && !isBudInBox(part: 1, charging: leftCharging)
+        if rightInBox && leftOut { return nil }
+        return rightBattery
     }
 
-    public var displayCaseBattery: String {
-        guard let caseBattery, caseBattery > 0 else { return "Case --" }
+    public var visibleLeftBatteryText: String? {
+        guard let value = visibleLeftBatteryValue else { return nil }
+        return leftCharging ? "L \(value)%⚡" : "L \(value)%"
+    }
+
+    public var visibleRightBatteryText: String? {
+        guard let value = visibleRightBatteryValue else { return nil }
+        return rightCharging ? "R \(value)%⚡" : "R \(value)%"
+    }
+
+    public var visibleCaseBatteryText: String? {
+        guard let caseBattery, caseBattery > 0 else { return nil }
         return caseCharging ? "Case \(caseBattery)%⚡" : "Case \(caseBattery)%"
     }
 
+    private func isBudInBox(part: UInt8, charging: Bool) -> Bool {
+        if charging { return true }
+        guard !wearEntries.isEmpty else { return false }
+        if let entry = wearEntries.first(where: { $0.part == part }) {
+            return !(entry.isOutOfCase || entry.isInEar)
+        }
+        return true
+    }
+
     // MARK: - Lifecycle
+
+    public func refreshLiveStatus() {
+        guard !isPreviewMode, transport.isOpen else { return }
+        Task { [weak self] in
+            guard let self else { return }
+            await self.refreshBatteryIfConnected()
+            await self.readWearing()
+            await self.readANCMode()
+        }
+    }
 
     public func start() {
         connectIfAvailable()
@@ -685,7 +723,7 @@ public final class BudsController: ObservableObject {
         guard transport.isOpen, bitmap.supports(CommandID.wearing) else { return }
         if let raw = try? await transport.request(CommandID.wearing),
            case .wearing(let entries, _) = ProtocolDecoder.decode(Packet(command: 0x8109, sequence: 0, payload: raw)) {
-            wearEntries = entries
+            applyWearing(entries)
         }
     }
 
@@ -763,7 +801,8 @@ public final class BudsController: ObservableObject {
         case .battery(let cells):
             applyBattery(cells)
         case .wearing(let entries, _):
-            wearEntries = entries
+            applyWearing(entries)
+            schedulePostWearRefresh()
         case .anc(let ancVal):
             applyANC(ancVal)
         case .featurePush(let map):
@@ -826,22 +865,54 @@ public final class BudsController: ObservableObject {
         }
     }
 
-    private func applyBattery(_ cells: [BatteryCell]) {
+    public func applyWearing(_ entries: [WearEntry]) {
+        wearEntries = entries
+    }
+
+    private func schedulePostWearRefresh() {
+        wearRefreshTask?.cancel()
+        wearRefreshTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(350))
+            guard !Task.isCancelled, let self else { return }
+            await self.refreshBatteryIfConnected()
+        }
+    }
+
+    public func applyBattery(_ cells: [BatteryCell]) {
+        var leftSeen = false
+        var rightSeen = false
+        var caseSeen = false
+
         for cell in cells {
-            // Level 0 means unknown/closed case; preserve last known case level.
             switch cell.part {
             case 1:
-                if cell.level > 0 { leftBattery = Int(cell.level) }
-                leftCharging = cell.charging
+                leftSeen = true
+                leftBattery = cell.level > 0 ? Int(cell.level) : nil
+                leftCharging = cell.level > 0 ? cell.charging : false
             case 2:
-                if cell.level > 0 { rightBattery = Int(cell.level) }
-                rightCharging = cell.charging
+                rightSeen = true
+                rightBattery = cell.level > 0 ? Int(cell.level) : nil
+                rightCharging = cell.level > 0 ? cell.charging : false
             case 3:
-                if cell.level > 0 { caseBattery = Int(cell.level) }
-                caseCharging = cell.charging
+                caseSeen = true
+                caseBattery = cell.level > 0 ? Int(cell.level) : nil
+                caseCharging = cell.level > 0 ? cell.charging : false
             default:
                 break
             }
+        }
+
+        if !leftSeen {
+            leftBattery = nil
+            leftCharging = false
+        }
+        if !rightSeen {
+            rightBattery = nil
+            rightCharging = false
+        }
+        if !caseSeen {
+            caseBattery = nil
+            caseCharging = false
         }
     }
 

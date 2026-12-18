@@ -306,11 +306,11 @@ public final class RFCOMMTransport: NSObject, IOBluetoothRFCOMMChannelDelegate {
             let data = Array(bytes[idx..<(idx + len)])
             idx += len
             if group == 0x03 && code == 0x03 && data.count >= 3 {
-                let cells = [
-                    BatteryCell(part: 1, level: data[0] & 0x7F, charging: (data[0] & 0x80) != 0),
-                    BatteryCell(part: 2, level: data[1] & 0x7F, charging: (data[1] & 0x80) != 0),
-                    BatteryCell(part: 3, level: data[2] & 0x7F, charging: (data[2] & 0x80) != 0),
-                ]
+                let cells = [0, 1, 2].map { idx in
+                    let raw = data[idx]
+                    let pct = raw & 0x7F
+                    return BatteryCell(part: UInt8(idx + 1), level: pct <= 100 ? pct : 0, charging: (raw & 0x80) != 0)
+                }
                 onFastPairBattery?(cells)
             }
         }

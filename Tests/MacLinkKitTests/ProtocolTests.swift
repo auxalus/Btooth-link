@@ -107,4 +107,50 @@ final class ProtocolTests: XCTestCase {
             XCTFail("Failed to decode dual devices")
         }
     }
+
+    @MainActor
+    func testSingleBudInBoxHidesDockedBud() {
+        let controller = BudsController()
+        controller.enterPreviewMode()
+
+        // 1. Both buds out + lid open -> both L and R visible
+        controller.applyBattery([
+            BatteryCell(part: 1, level: 95, charging: false),
+            BatteryCell(part: 2, level: 100, charging: false),
+            BatteryCell(part: 3, level: 40, charging: false),
+        ])
+        controller.applyWearing([
+            WearEntry(part: 1, state: 1),
+            WearEntry(part: 2, state: 1),
+        ])
+        XCTAssertEqual(controller.visibleLeftBatteryText, "L 95%")
+        XCTAssertEqual(controller.visibleRightBatteryText, "R 100%")
+        XCTAssertEqual(controller.visibleCaseBatteryText, "Case 40%")
+        XCTAssertEqual(controller.menuBarBatteryLabel, "95%")
+
+        // 2. Left bud placed in open box -> Left disappears, only Right + Case shown
+        controller.applyBattery([
+            BatteryCell(part: 1, level: 95, charging: true),
+            BatteryCell(part: 2, level: 100, charging: false),
+            BatteryCell(part: 3, level: 40, charging: false),
+        ])
+        controller.applyWearing([
+            WearEntry(part: 1, state: 4),
+            WearEntry(part: 2, state: 1),
+        ])
+        XCTAssertNil(controller.visibleLeftBatteryText)
+        XCTAssertEqual(controller.visibleRightBatteryText, "R 100%")
+        XCTAssertEqual(controller.visibleCaseBatteryText, "Case 40%")
+        XCTAssertEqual(controller.menuBarBatteryLabel, "100%")
+
+        // 3. Lid closed -> Left omitted, Case level 0 -> only Right bud remains
+        controller.applyBattery([
+            BatteryCell(part: 2, level: 100, charging: false),
+            BatteryCell(part: 3, level: 0, charging: false),
+        ])
+        XCTAssertNil(controller.visibleLeftBatteryText)
+        XCTAssertEqual(controller.visibleRightBatteryText, "R 100%")
+        XCTAssertNil(controller.visibleCaseBatteryText)
+        XCTAssertEqual(controller.menuBarBatteryLabel, "100%")
+    }
 }

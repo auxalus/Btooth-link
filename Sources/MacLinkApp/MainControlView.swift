@@ -61,9 +61,20 @@ struct MainControlView: View {
                     }
 
                     HStack(spacing: 12) {
-                        Text(controller.displayLeftBattery)
-                        Text(controller.displayRightBattery)
-                        Text(controller.displayCaseBattery)
+                        if let left = controller.visibleLeftBatteryText {
+                            Text(left)
+                        }
+                        if let right = controller.visibleRightBatteryText {
+                            Text(right)
+                        }
+                        if let caseText = controller.visibleCaseBatteryText {
+                            Text(caseText)
+                        }
+                        if controller.visibleLeftBatteryText == nil
+                            && controller.visibleRightBatteryText == nil
+                            && controller.visibleCaseBatteryText == nil {
+                            Text(controller.connectionStatus == .connected ? "Active" : "Not connected")
+                        }
                         if controller.connectionStatus == .disconnected {
                             Spacer(minLength: 4)
                             Button("Preview") {

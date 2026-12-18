@@ -142,16 +142,12 @@ final class MacLinkAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func bindMenuBarBadge() {
-        Publishers.CombineLatest3(
-            controller.$connectionStatus,
-            controller.$leftBattery,
-            controller.$rightBattery
-        )
-        .receive(on: RunLoop.main)
-        .sink { [weak self] _, _, _ in
-            self?.refreshStatusBarButton()
-        }
-        .store(in: &cancellables)
+        controller.objectWillChange
+            .debounce(for: .milliseconds(20), scheduler: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.refreshStatusBarButton()
+            }
+            .store(in: &cancellables)
         refreshStatusBarButton()
     }
 
@@ -190,6 +186,7 @@ final class MacLinkAppDelegate: NSObject, NSApplicationDelegate {
 
     private func openPanel() {
         guard let button = statusItem.button else { return }
+        controller.refreshLiveStatus()
         let targetHeight = max(200, hostingView.fittingSize.height)
         positionPanel(below: button, height: targetHeight)
         NSApp.activate(ignoringOtherApps: true)
