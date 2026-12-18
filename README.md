@@ -25,12 +25,14 @@ Requires macOS 14+ and Xcode (`DEVELOPER_DIR=/Applications/Xcode.app/Contents/De
 # Run protocol unit tests
 DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test
 
-# Build signed MacLink.app in ./dist/MacLink.app
+# Build Universal MacLink.app + shareable MacLink.dmg & MacLink.zip in ./dist/
 ./scripts/build-app.sh
 
 # Launch the menu bar app
 open ./dist/MacLink.app
 ```
+
+> **Note for sharing**: `build-app.sh` produces a universal (`arm64` + `x86_64`) ad-hoc signed `MacLink.dmg` and `MacLink.zip` in `dist/`. On a recipient's Mac, allow it once in **System Settings → Privacy & Security → Open Anyway** if Gatekeeper prompts.
 
 ## Architecture
 
