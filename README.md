@@ -34,6 +34,17 @@ open ./dist/MacLink.app
 
 > **Note for sharing**: `build-app.sh` produces a universal (`arm64` + `x86_64`) ad-hoc signed `MacLink.dmg` and `MacLink.zip` in `dist/`. On a recipient's Mac, allow it once in **System Settings → Privacy & Security → Open Anyway** if Gatekeeper prompts.
 
+### Windows (System Tray Flyout)
+
+Requires Rust with `x86_64-pc-windows-gnu` (or native Windows MSVC toolchain):
+
+```bash
+# Run Windows protocol tests and package dist/MacLink-Windows-x64.zip
+./scripts/build-windows.sh
+```
+
+- `windows/` — Rust Windows system tray app (`tray-icon` + WebView2 `wry` + Win32 `AF_BTH` RFCOMM + Windows 11 Acrylic backdrop) anchored to the bottom-right taskbar corner.
+
 ## Architecture
 
 - `Sources/MacLinkKit/` — Protocol framing (`0xAA` LEB128 + slice reassembly), OPPO/realme command builders & decoders, `IOBluetooth` RFCOMM transport, and `BudsController` state management.

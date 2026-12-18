@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="color-scheme" content="light dark">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MacLink</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --card-bg: rgba(255, 255, 255, 0.42);
+      --pill-bg: rgba(0, 0, 0, 0.065);
+      --card-border: rgba(255, 255, 255, 0.55);
+      --primary: rgba(0, 106, 255, 0.92);
+      --on-primary: #ffffff;
+      --primary-text: #0056cc;
+      --on-surface: rgba(20, 22, 28, 0.95);
+      --on-surface-var: rgba(20, 22, 28, 0.68);
+      --outline: rgba(20, 22, 28, 0.40);
+      --success: #34c759;
+      --warning: #ffb691;
+      --error: #dc2626;
+      --focus: #3e90ff;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --card-bg: rgba(255, 255, 255, 0.075);
+        --pill-bg: rgba(255, 255, 255, 0.11);
+        --card-border: rgba(255, 255, 255, 0.15);
+        --primary: rgba(62, 144, 255, 0.92);
+        --on-primary: #001e43;
+        --primary-text: #9cc2ff;
+        --on-surface: rgba(240, 242, 248, 0.96);
+        --on-surface-var: rgba(240, 242, 248, 0.72);
+        --outline: rgba(240, 242, 248, 0.42);
+        --error: #ffb4ab;
+      }
+    }
+
+    @supports (color: light-dark(white, black)) {
+      :root {
+        --card-bg: light-dark(rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.075));
+        --pill-bg: light-dark(rgba(0, 0, 0, 0.065), rgba(255, 255, 255, 0.11));
+        --card-border: light-dark(rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.15));
+        --primary: light-dark(rgba(0, 106, 255, 0.92), rgba(62, 144, 255, 0.92));
+        --on-primary: light-dark(#ffffff, #001e43);
+        --primary-text: light-dark(#0056cc, #9cc2ff);
+        --on-surface: light-dark(rgba(20, 22, 28, 0.95), rgba(240, 242, 248, 0.96));
+        --on-surface-var: light-dark(rgba(20, 22, 28, 0.68), rgba(240, 242, 248, 0.72));
+        --outline: light-dark(rgba(20, 22, 28, 0.40), rgba(240, 242, 248, 0.42));
+        --error: light-dark(#dc2626, #ffb4ab);
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 392px;
+      background: transparent;
+      color: var(--on-surface);
+      font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+      font-size: 13px;
+      line-height: 1.35;
+      overflow: hidden;
+    }
+
+    button, select, input {
+      font: inherit;
+      color: inherit;
+    }
+
+    button:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    #app {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      padding: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .header-card {
+      padding: 12px;
+      flex-direction: row;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .buds-img {
+      width: 58px;
+      height: 58px;
+      object-fit: contain;
+      flex-shrink: 0;
+      filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.35));
+    }
+
+    .header-info {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .header-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .device-name {
+      font-size: 16px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      border: none;
+      background: var(--pill-bg);
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--outline);
+    }
+    .dot.connected { background: var(--success); }
+    .dot.connecting { background: var(--primary); }
+    .dot.preview { background: var(--warning); }
+
+    .battery-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-family: "Cascadia Mono", "Consolas", monospace;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--on-surface-var);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .link-btn {
+      margin-left: auto;
+      background: none;
+      border: none;
+      color: var(--primary-text);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 0;
+      font-family: inherit;
+    }
+
+    .banner {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: var(--pill-bg);
+      font-size: 11.5px;
+      font-weight: 500;
+    }
+    .banner span { flex: 1; }
+    .banner button {
+      background: none;
+      border: none;
+      color: var(--on-surface-var);
+      cursor: pointer;
+      padding: 2px;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--on-surface-var);
+    }
+
+    .accent-label {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--primary-text);
+    }
+
+    .seg-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .seg-btn {
+      border: none;
+      border-radius: 10px;
+      background: var(--pill-bg);
+      color: var(--on-surface-var);
+      padding: 10px 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+    .seg-btn.active {
+      background: var(--primary);
+      color: var(--on-primary);
+    }
+
+    .sub-pills {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .chip {
+      border: none;
+      border-radius: 999px;
+      background: var(--pill-bg);
+      color: var(--on-surface-var);
+      padding: 4px 10px;
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .chip.active {
+      background: var(--primary);
+      color: var(--on-primary);
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 3px 0;
+    }
+
+    .row-btn {
+      width: 100%;
+      background: none;
+      border: none;
+      padding: 3px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .row-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .row-icon {
+      width: 18px;
+      height: 18px;
+      color: var(--on-surface-var);
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .row-text {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      min-width: 0;
+    }
+    .row-title { font-size: 13px; color: var(--on-surface); }
+    .row-sub { font-size: 11.5px; color: var(--on-surface-var); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .row-sub.accent { color: var(--primary-text); }
+
+    .switch-btn {
+      position: relative;
+      width: 44px;
+      height: 24px;
+      border-radius: 999px;
+      border: 1px solid var(--card-border);
+      background: var(--pill-bg);
+      padding: 0;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+    .switch-btn[aria-checked="true"] {
+      background: var(--primary);
+      border-color: transparent;
+    }
+    .switch-thumb {
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+      transition: transform 0.14s ease;
+    }
+    .switch-btn[aria-checked="true"] .switch-thumb {
+      transform: translateX(20px);
+    }
+
+    .expand-bar {
+      width: 100%;
+      height: 24px;
+      border-radius: 10px;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--on-surface-var);
+      cursor: pointer;
+    }
+    .expand-bar:hover {
+      background: var(--pill-bg);
+    }
+
+    .subview-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .back-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: none;
+      background: var(--pill-bg);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .subview-title { font-size: 16px; font-weight: 600; }
+
+    .eq-opt {
+      width: 100%;
+      border: none;
+      border-radius: 10px;
+      background: transparent;
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+    }
+    .eq-opt.active { background: var(--pill-bg); font-weight: 600; }
+    .radio-dot {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      border: 2px solid var(--outline);
+    }
+    .eq-opt.active .radio-dot {
+      border: 5px solid var(--primary);
+      background: #ffffff;
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .slider-row label { width: 38px; font-size: 12px; color: var(--on-surface-var); }
+    .slider-row input[type="range"] { flex: 1; accent-color: var(--primary); }
+    .slider-val { width: 26px; text-align: right; font-family: monospace; font-size: 11.5px; color: var(--primary-text); }
+
+    .pill-btn {
+      border: none;
+      border-radius: 999px;
+      padding: 8px 16px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      background: var(--pill-bg);
+      color: var(--on-surface);
+    }
+    .pill-btn.primary {
+      background: var(--primary);
+      color: var(--on-primary);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <main id="app">
+    <div id="banner" class="banner" hidden>
+      <span id="banner-text"></span>
+      <button type="button" id="banner-close" aria-label="Dismiss">✕</button>
+    </div>
+
+    <!-- MAIN SCREEN -->
+    <section id="screen-main" style="display:flex;flex-direction:column;gap:11px;">
+      <div class="card header-card">
+        <img class="buds-img" src="{{BUDS_IMG}}" alt="realme Buds T310">
+        <div class="header-info">
+          <div class="header-top">
+            <div id="device-name" class="device-name">realme Buds T310</div>
+            <button type="button" id="status-pill" class="status-pill">
+              <span id="status-dot" class="dot"></span>
+              <span id="status-label">Disconnected</span>
+            </button>
+          </div>
+          <div id="battery-row" class="battery-row"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-head">
+          <span>Noise control</span>
+          <span id="anc-label" class="accent-label">Off</span>
+        </div>
+        <div class="seg-grid" role="tablist" aria-label="Noise control">
+          <button type="button" class="seg-btn" data-anc="ANC">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8 12h.01M12 8v8M16 12h.01"/></svg>
+            <span>ANC</span>
+          </button>
+          <button type="button" class="seg-btn active" data-anc="Off">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>
+            <span>Off</span>
+          </button>
+          <button type="button" class="seg-btn" data-anc="Transparency">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8.5a6.5 6.5 0 1 1 13 0c0 6-6 6-6 10a3.5 3.5 0 1 1-7 0"/><path d="M15 8.5a2.5 2.5 0 0 0-5 0v1a2 2 0 1 1 0 4"/></svg>
+            <span>Transparency</span>
+          </button>
+        </div>
+        <div id="anc-extras" class="sub-pills" hidden>
+          <button type="button" class="chip" data-depth="Light">Light</button>
+          <button type="button" class="chip" data-depth="Medium">Medium</button>
+          <button type="button" class="chip active" data-depth="Deep">Deep</button>
+          <button type="button" class="chip" id="wind-chip" style="margin-left:auto;">Wind</button>
+        </div>
+      </div>
+
+      <div id="expanded-sections" style="display:flex;flex-direction:column;gap:11px;" hidden>
+        <div class="card">
+          <div class="section-head"><span>Sound effects</span></div>
+
+          <div class="row">
+            <div class="row-left">
+              <span class="row-icon">✦</span>
+              <span class="row-title">Dynamic audio</span>
+            </div>
+            <button type="button" role="switch" aria-checked="false" id="toggle-dynamic" class="switch-btn"><span class="switch-thumb"></span></button>
+          </div>
+
+          <button type="button" class="row-btn" data-nav="eq">
+            <div class="row-left">
+              <span class="row-icon">ılı</span>
+              <div class="row-text">
+                <span class="row-title">EQ mode</span>
+                <span id="eq-sub" class="row-sub accent">Clear Bass</span>
+              </div>
+            </div>
+            <span style="color:var(--on-surface-var);">›</span>
+          </button>
+
+          <button type="button" class="row-btn" data-nav="spatial">
+            <div class="row-left">
+              <span class="row-icon">◎</span>
+              <div class="row-text">
+                <span class="row-title">Spatial Audio</span>
+                <span id="spatial-sub" class="row-sub">Off · 360° surround</span>
+              </div>
+            </div>
+            <span style="color:var(--on-surface-var);">›</span>
+          </button>
+
+          <div class="row">
+            <div class="row-left">
+              <span class="row-icon">🔊</span>
+              <span class="row-title">Volume enhancer</span>
+            </div>
+            <button type="button" role="switch" aria-checked="false" id="toggle-volume" class="switch-btn"><span class="switch-thumb"></span></button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="section-head"><span>Device &amp; modes</span></div>
+
+          <button type="button" class="row-btn" data-nav="dual">
+            <div class="row-left">
+              <span class="row-icon">⧉</span>
+              <div class="row-text">
+                <span class="row-title">Dual-device connection</span>
+                <span id="dual-sub" class="row-sub accent">Enabled</span>
+              </div>
+            </div>
+            <span style="color:var(--on-surface-var);">›</span>
+          </button>
+
+          <div class="row">
+            <div class="row-left">
+              <span class="row-icon">🎮</span>
+              <div class="row-text">
+                <span class="row-title">Game mode</span>
+                <span class="row-sub">Low-latency audio sync</span>
+              </div>
+            </div>
+            <button type="button" role="switch" aria-checked="false" id="toggle-game" class="switch-btn"><span class="switch-thumb"></span></button>
+          </div>
+
+          <div class="seg-grid" style="padding-top:2px;">
+            <button type="button" class="seg-btn" data-nav="mindflow"><span>∿</span><span>MindFlow</span></button>
+            <button type="button" class="seg-btn" data-nav="fit"><span>⌁</span><span>Fit test</span></button>
+            <button type="button" class="seg-btn" data-nav="gestures"><span>☝</span><span>Gestures</span></button>
+          </div>
+        </div>
+      </div>
+
+      <button type="button" id="expand-bar" class="expand-bar" aria-expanded="false" aria-label="Show more controls">
+        <svg id="expand-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+      </button>
+    </section>
+
+    <!-- EQ MODE -->
+    <section id="screen-eq" style="display:flex;flex-direction:column;gap:11px;" hidden>
+      <div class="subview-head">
+        <button type="button" class="back-btn" data-nav="main">←</button>
+        <span class="subview-title">EQ mode</span>
+      </div>
+      <div class="card" id="eq-presets-card">
+        <div class="section-head"><span>Sound effects</span></div>
+        <button type="button" class="eq-opt" data-eq="0"><span>Original sound</span><span class="radio-dot"></span></button>
+        <button type="button" class="eq-opt" data-eq="1"><span>Deep Bass</span><span class="radio-dot"></span></button>
+        <button type="button" class="eq-opt" data-eq="2"><span>Serenade</span><span class="radio-dot"></span></button>
+        <button type="button" class="eq-opt active" data-eq="3"><span>Clear Bass</span><span class="radio-dot"></span></button>
+      </div>
+      <div class="card">
+        <div class="section-head"><span>Dynamic sound tuning</span><span style="font-family:monospace;font-size:11px;">-5 to +5</span></div>
+        <div class="slider-row"><label>Low</label><input type="range" min="-5" max="5" step="1" data-band="1"><span class="slider-val" id="band-val-1">0</span></div>
+        <div class="slider-row"><label>Mid</label><input type="range" min="-5" max="5" step="1" data-band="2"><span class="slider-val" id="band-val-2">0</span></div>
+        <div class="slider-row"><label>High</label><input type="range" min="-5" max="5" step="1" data-band="3"><span class="slider-val" id="band-val-3">0</span></div>
+      </div>
+    </section>
+
+    <!-- SPATIAL AUDIO -->
+    <section id="screen-spatial" style="display:flex;flex-direction:column;gap:11px;" hidden>
+      <div class="subview-head">
+        <button type="button" class="back-btn" data-nav="main">←</button>
+        <span class="subview-title">Spatial Audio</span>
+      </div>
+      <div class="card" style="align-items:center;text-align:center;padding:18px 14px;">
+        <div style="width:68px;height:68px;border-radius:50%;background:var(--pill-bg);display:flex;align-items:center;justify-content:center;font-size:26px;color:var(--primary-text);">360°</div>
+        <button type="button" id="spatial-listen" class="pill-btn">Listen</button>
+        <div class="grid-2" style="width:100%;">
+          <button type="button" class="seg-btn active" id="spatial-off">Off</button>
+          <button type="button" class="seg-btn" id="spatial-on">Turn on</button>
+        </div>
+      </div>
+      <p style="margin:0;padding:0 4px;font-size:12px;color:var(--on-surface-var);">Spatial audio rendering places you in an immersive 360° sound environment for supported apps.</p>
+    </section>
+
+    <!-- DUAL DEVICE -->
+    <section id="screen-dual" style="display:flex;flex-direction:column;gap:11px;" hidden>
+      <div class="subview-head">
+        <button type="button" class="back-btn" data-nav="main">←</button>
+        <span class="subview-title">Dual-device connection</span>
+      </div>
+      <div class="card">
+        <div class="row">
+          <div class="row-text"><span class="row-title" style="font-weight:600;">Dual-device connection</span><span class="row-sub">Switch audio seamlessly between 2 devices</span></div>
+          <button type="button" role="switch" aria-checked="true" id="toggle-dual" class="switch-btn"><span class="switch-thumb"></span></button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="section-head"><span>Connection history</span></div>
+        <div id="dual-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+      </div>
+    </section>
+
+    <!-- MINDFLOW -->
+    <section id="screen-mindflow" style="display:flex;flex-direction:column;gap:11px;" hidden>
+      <div class="subview-head">
+        <button type="button" class="back-btn" data-nav="main">←</button>
+        <span class="subview-title">MindFlow Mode</span>
+      </div>
+      <div class="card">
+        <p style="margin:0;font-size:12px;color:var(--on-surface-var);">Ambient soundscapes tuned for deep focus and calm rest.</p>
+        <div class="grid-2">
+          <button type="button" class="seg-btn mf-btn" data-track="Rain &amp; Thunder">Rain &amp; Thunder</button>
+          <button type="button" class="seg-btn mf-btn" data-track="Ocean Waves">Ocean Waves</button>
+          <button type="button" class="seg-btn mf-btn" data-track="Forest Night">Forest Night</button>
+          <button type="button" class="seg-btn mf-btn" data-track="White Noise">White Noise</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- FIT TEST -->
+    <section id="screen-fit" style="display:flex;flex-direction:column;gap:11px;" hidden>
+      <div class="subview-head">
+        <button type="button" class="back-btn" data-nav="main">←</button>
+        <span class="subview-title">Earbud fit test</span>
+      </div>
+      <div class="card" style="align-items:center;text-align:center;padding:18px 14px;">
+        <p id="fit-desc" style="margin:0;font-size:12px;color:var(--on-surface-var);">Ensure both earbuds are seated snugly to verify acoustic seal and bass response.</p>
+        <div id="fit-results" class="grid-2" style="width:100%;" hidden></div>
+        <button type="button" id="fit-start" class="pill-btn primary">Start Fit Test</button>
+      </div>
+    </section>
+
+    <!-- GESTURES -->
+    <section id="screen-gestures" style="display:flex;flex-direction:column;gap:11px;" hidden>
+      <div class="subview-head">
+        <button type="button" class="back-btn" data-nav="main">←</button>
+        <span class="subview-title">Gestures</span>
+      </div>
+      <div class="grid-2">
+        <button type="button" class="seg-btn active" data-side="1">Left earbud</button>
+        <button type="button" class="seg-btn" data-side="2">Right earbud</button>
+      </div>
+      <div class="card" id="gesture-rows"></div>
+      <div class="card">
+        <div class="row">
+          <button type="button" id="find-buds-btn" class="link-btn" style="margin-left:0;font-size:12.5px;">Find my earbuds</button>
+          <span id="fw-label" style="font-family:monospace;font-size:11px;color:var(--on-surface-var);"></span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const state = { expanded: false, screen: 'main', side: 1, data: null };
+    const eqNames = { 0: 'Original sound', 1: 'Deep Bass', 2: 'Serenade', 3: 'Clear Bass' };
+    const gestureActions = [
+      { id: 2, label: 'Double tap', opts: [[0,'None'],[1,'Play / Pause'],[5,'Previous track'],[6,'Next track'],[3,'Voice Assistant']] },
+      { id: 3, label: 'Triple tap', opts: [[0,'None'],[1,'Play / Pause'],[5,'Previous track'],[6,'Next track'],[3,'Voice Assistant'],[17,'Game mode']] },
+      { id: 4, label: 'Touch & hold (2s)', opts: [[0,'None'],[8,'Switch Noise Control'],[3,'Voice Assistant'],[17,'Game mode']] },
+    ];
+
+    function send(action, payload = {}) {
+      if (window.ipc) window.ipc.postMessage(JSON.stringify({ action, ...payload }));
+    }
+
+    function reportHeight() {
+      const h = Math.ceil(document.getElementById('app').getBoundingClientRect().height);
+      if (h > 40) send('resize', { height: h });
+    }
+    new ResizeObserver(reportHeight).observe(document.getElementById('app'));
+
+    function setScreen(name) {
+      state.screen = name;
+      for (const s of ['main','eq','spatial','dual','mindflow','fit','gestures']) {
+        document.getElementById('screen-' + s).hidden = (s !== name);
+      }
+      reportHeight();
+    }
+
+    window.resetToMainCollapsed = function () {
+      state.expanded = false;
+      document.getElementById('expanded-sections').hidden = true;
+      document.getElementById('expand-bar').setAttribute('aria-expanded', 'false');
+      document.getElementById('expand-chevron').innerHTML = '<polyline points="6 9 12 15 18 9"/>';
+      setScreen('main');
+    };
+
+    window.applyState = function (d) {
+      state.data = d;
+      document.getElementById('device-name').textContent = d.device_name || 'realme Buds T310';
+      document.getElementById('status-label').textContent = d.connection_status;
+      const dot = document.getElementById('status-dot');
+      dot.className = 'dot ' + d.connection_status.toLowerCase();
+
+      const banner = document.getElementById('banner');
+      if (d.banner) {
+        banner.hidden = false;
+        document.getElementById('banner-text').textContent = d.banner;
+      } else {
+        banner.hidden = true;
+      }
+
+      const brow = document.getElementById('battery-row');
+      brow.innerHTML = '';
+      for (const val of [d.visible_left, d.visible_right, d.visible_case]) {
+        if (val) {
+          const sp = document.createElement('span');
+          sp.textContent = val;
+          brow.appendChild(sp);
+        }
+      }
+      if (!brow.children.length) {
+        const sp = document.createElement('span');
+        sp.textContent = d.connection_status === 'Connected' ? 'Active' : 'Not connected';
+        brow.appendChild(sp);
+      }
+      if (d.connection_status === 'Disconnected') {
+        const pb = document.createElement('button');
+        pb.type = 'button';
+        pb.className = 'link-btn';
+        pb.textContent = 'Preview';
+        pb.onclick = () => send('preview');
+        brow.appendChild(pb);
+      }
+
+      document.getElementById('anc-label').textContent = d.noise_mode === 'ANC' ? `ANC · ${d.anc_depth}` : d.noise_mode;
+      document.querySelectorAll('[data-anc]').forEach(b => b.classList.toggle('active', b.dataset.anc === d.noise_mode));
+      const extras = document.getElementById('anc-extras');
+      extras.hidden = d.noise_mode === 'Off';
+      document.querySelectorAll('[data-depth]').forEach(b => {
+        b.hidden = d.noise_mode !== 'ANC';
+        b.classList.toggle('active', b.dataset.depth === d.anc_depth);
+      });
+      document.getElementById('wind-chip').classList.toggle('active', !!d.wind_noise);
+
+      document.getElementById('toggle-dynamic').setAttribute('aria-checked', String(!!d.dynamic_audio));
+      document.getElementById('toggle-volume').setAttribute('aria-checked', String(!!d.volume_enhancer));
+      document.getElementById('toggle-game').setAttribute('aria-checked', String(!!d.game_mode));
+      document.getElementById('toggle-dual').setAttribute('aria-checked', String(!!d.dual_device));
+
+      document.getElementById('eq-sub').textContent = eqNames[d.eq_preset_id] || 'Clear Bass';
+      document.querySelectorAll('[data-eq]').forEach(b => b.classList.toggle('active', Number(b.dataset.eq) === d.eq_preset_id));
+      [1,2,3].forEach((band, idx) => {
+        const val = d.bass_bands[idx] ?? 0;
+        document.querySelector(`[data-band="${band}"]`).value = val;
+        document.getElementById(`band-val-${band}`).textContent = val > 0 ? `+${val}` : `${val}`;
+      });
+
+      const spSub = document.getElementById('spatial-sub');
+      spSub.textContent = d.spatial_audio ? 'On · 360° surround' : 'Off · 360° surround';
+      spSub.classList.toggle('accent', !!d.spatial_audio);
+      document.getElementById('spatial-on').classList.toggle('active', !!d.spatial_audio);
+      document.getElementById('spatial-off').classList.toggle('active', !d.spatial_audio);
+
+      const connectedNames = (d.dual_devices || []).filter(x => x.connected).map(x => x.name.replace(/^.+?[’']s\s+/, ''));
+      document.getElementById('dual-sub').textContent = connectedNames.length ? connectedNames.slice(0,2).join(' & ') : (d.dual_device ? 'Enabled' : 'Off');
+      const dlist = document.getElementById('dual-list');
+      dlist.innerHTML = '';
+      if (!d.dual_devices || !d.dual_devices.length) {
+        dlist.innerHTML = '<span style="font-size:12px;color:var(--on-surface-var);">No paired device history reported yet.</span>';
+      } else {
+        for (const dev of d.dual_devices) {
+          const row = document.createElement('div');
+          row.className = 'row';
+          row.innerHTML = `<div class="row-left"><span class="row-icon">${dev.is_laptop ? '💻' : '📱'}</span><span class="row-title">${dev.name || dev.display_mac}</span></div>`;
+          const right = document.createElement('div');
+          if (dev.this_device) {
+            right.innerHTML = '<span style="font-size:11.5px;color:var(--primary-text);font-weight:600;">This device</span>';
+          } else {
+            const st = document.createElement('button');
+            st.type = 'button';
+            st.className = 'chip';
+            st.textContent = dev.connected ? 'Connected' : 'Connect';
+            st.style.color = dev.connected ? 'var(--success)' : 'var(--on-surface-var)';
+            st.onclick = () => send('dualAction', { mac: dev.raw_mac, op: dev.connected ? 0 : 1 });
+            right.appendChild(st);
+          }
+          row.appendChild(right);
+          dlist.appendChild(row);
+        }
+      }
+
+      // Fit test
+      const fRes = document.getElementById('fit-results');
+      const fBtn = document.getElementById('fit-start');
+      const fDesc = document.getElementById('fit-desc');
+      if (d.fit_state === 'running') {
+        fDesc.textContent = 'Playing acoustic test tone… keep both earbuds in your ears.';
+        fRes.hidden = true;
+        fBtn.textContent = 'Cancel';
+      } else if (d.fit_state === 'completed') {
+        fDesc.textContent = 'Fit test complete';
+        fRes.hidden = false;
+        const label = v => v === 1 ? 'Good fit' : v === 0 ? 'Adjust fit' : v === 6 ? 'Poor seal' : 'No result';
+        fRes.innerHTML = `<div class="card" style="text-align:center;"><strong>Left</strong><span>${label(d.fit_left)}</span></div><div class="card" style="text-align:center;"><strong>Right</strong><span>${label(d.fit_right)}</span></div>`;
+        fBtn.textContent = 'Test Again';
+      } else {
+        fDesc.textContent = 'Ensure both earbuds are seated snugly to verify acoustic seal and bass response.';
+        fRes.hidden = true;
+        fBtn.textContent = 'Start Fit Test';
+      }
+
+      renderGestures();
+      document.getElementById('find-buds-btn').textContent = d.ringing ? 'Stop ringing' : 'Find my earbuds';
+      document.getElementById('fw-label').textContent = d.firmware ? `FW ${d.firmware}` : '';
+      reportHeight();
+    };
+
+    function renderGestures() {
+      const box = document.getElementById('gesture-rows');
+      box.innerHTML = '';
+      const bindings = (state.data && state.data.gestures) || [];
+      for (const act of gestureActions) {
+        const cur = (bindings.find(b => b.device === state.side && b.button === 1 && b.action === act.id) || {}).function ?? 0;
+        const row = document.createElement('div');
+        row.className = 'row';
+        const lbl = document.createElement('span');
+        lbl.textContent = act.label;
+        const sel = document.createElement('select');
+        sel.style.background = 'var(--pill-bg)';
+        sel.style.border = '1px solid var(--card-border)';
+        sel.style.borderRadius = '8px';
+        sel.style.padding = '3px 6px';
+        sel.style.color = 'var(--primary-text)';
+        for (const [val, text] of act.opts) {
+          const o = document.createElement('option');
+          o.value = val;
+          o.textContent = text;
+          if (val === cur) o.selected = true;
+          sel.appendChild(o);
+        }
+        sel.onchange = () => send('setGesture', { side: state.side, act: act.id, fn: Number(sel.value) });
+        row.appendChild(lbl);
+        row.appendChild(sel);
+        box.appendChild(row);
+      }
+    }
+
+    // Event wiring
+    document.getElementById('expand-bar').onclick = () => {
+      state.expanded = !state.expanded;
+      document.getElementById('expanded-sections').hidden = !state.expanded;
+      document.getElementById('expand-bar').setAttribute('aria-expanded', String(state.expanded));
+      document.getElementById('expand-chevron').innerHTML = state.expanded
+        ? '<polyline points="18 15 12 9 6 15"/>'
+        : '<polyline points="6 9 12 15 18 9"/>';
+      reportHeight();
+    };
+
+    document.getElementById('status-pill').onclick = () => send('reconnect');
+    document.getElementById('banner-close').onclick = () => send('dismissBanner');
+
+    document.querySelectorAll('[data-anc]').forEach(b => b.onclick = () => send('setAnc', { mode: b.dataset.anc }));
+    document.querySelectorAll('[data-depth]').forEach(b => b.onclick = () => send('setAnc', { mode: 'ANC', depth: b.dataset.depth }));
+    document.getElementById('wind-chip').onclick = () => send('toggleFeature', { id: 'wind' });
+    document.getElementById('toggle-dynamic').onclick = () => send('toggleFeature', { id: 'dynamic' });
+    document.getElementById('toggle-volume').onclick = () => send('toggleFeature', { id: 'volume' });
+    document.getElementById('toggle-game').onclick = () => send('toggleFeature', { id: 'game' });
+    document.getElementById('toggle-dual').onclick = () => send('toggleFeature', { id: 'dual' });
+    document.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => setScreen(b.dataset.nav));
+    document.querySelectorAll('[data-eq]').forEach(b => b.onclick = () => send('setEq', { id: Number(b.dataset.eq) }));
+    document.querySelectorAll('[data-band]').forEach(inp => inp.onchange = () => send('setBassBand', { band: Number(inp.dataset.band), level: Number(inp.value) }));
+    document.getElementById('spatial-on').onclick = () => send('setSpatial', { on: true });
+    document.getElementById('spatial-off').onclick = () => send('setSpatial', { on: false });
+    document.getElementById('fit-start').onclick = () => send('fitTest');
+    document.getElementById('find-buds-btn').onclick = () => send('findBuds');
+    document.querySelectorAll('[data-side]').forEach(b => b.onclick = () => {
+      state.side = Number(b.dataset.side);
+      document.querySelectorAll('[data-side]').forEach(x => x.classList.toggle('active', x === b));
+      renderGestures();
+    });
+
+    // Lightweight Web Audio synth for MindFlow & Spatial Listen demo
+    let audioCtx = null, noiseNode = null, activeTrack = null;
+    function stopAudio() {
+      if (noiseNode) { try { noiseNode.disconnect(); } catch {} noiseNode = null; }
+      activeTrack = null;
+      document.querySelectorAll('.mf-btn').forEach(b => b.classList.remove('active'));
+    }
+    document.querySelectorAll('.mf-btn').forEach(b => b.onclick = () => {
+      const t = b.dataset.track;
+      if (activeTrack === t) { stopAudio(); return; }
+      stopAudio();
+      audioCtx = audioCtx || new AudioContext();
+      const buf = audioCtx.createBuffer(2, audioCtx.sampleRate * 2, audioCtx.sampleRate);
+      for (let ch = 0; ch < 2; ch++) {
+        const d = buf.getChannelData(ch);
+        let lp = 0;
+        const alpha = t === 'White Noise' ? 0.45 : t === 'Ocean Waves' ? 0.04 : 0.12;
+        for (let i = 0; i < d.length; i++) { lp = lp * (1 - alpha) + (Math.random() * 2 - 1) * alpha; d[i] = lp * 0.28; }
+      }
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      src.connect(audioCtx.destination);
+      src.start();
+      noiseNode = src;
+      activeTrack = t;
+      b.classList.add('active');
+    });
+    document.getElementById('spatial-listen').onclick = () => {
+      audioCtx = audioCtx || new AudioContext();
+      const osc = audioCtx.createOscillator();
+      const pan = audioCtx.createStereoPanner();
+      const gain = audioCtx.createGain();
+      osc.frequency.value = 392;
+      gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 2.5);
+      pan.pan.setValueAtTime(-0.8, audioCtx.currentTime);
+      pan.pan.linearRampToValueAtTime(0.8, audioCtx.currentTime + 2.5);
+      osc.connect(pan).connect(gain).connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 2.5);
+    };
+
+    send('ready');
+  </script>
+</body>
+</html>

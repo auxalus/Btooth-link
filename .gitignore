@@ -1,6 +1,7 @@
 .build/
 .swiftpm/
 dist/
+windows/target/
 .DS_Store
 *.xcuserstate
 DerivedData/
