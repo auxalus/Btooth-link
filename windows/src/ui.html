@@ -8,9 +8,10 @@
   <style>
     :root {
       color-scheme: light dark;
-      --card-bg: rgba(255, 255, 255, 0.42);
+      --shell-bg: rgba(246, 248, 253, 0.58);
+      --card-bg: rgba(255, 255, 255, 0.44);
       --pill-bg: rgba(0, 0, 0, 0.065);
-      --card-border: rgba(255, 255, 255, 0.55);
+      --card-border: rgba(255, 255, 255, 0.56);
       --primary: rgba(0, 106, 255, 0.92);
       --on-primary: #ffffff;
       --primary-text: #0056cc;
@@ -21,10 +22,13 @@
       --warning: #ffb691;
       --error: #dc2626;
       --focus: #3e90ff;
+      --scroll-thumb: rgba(20, 22, 28, 0.28);
+      --max-h: 820px;
     }
 
     @media (prefers-color-scheme: dark) {
       :root {
+        --shell-bg: rgba(22, 25, 32, 0.54);
         --card-bg: rgba(255, 255, 255, 0.075);
         --pill-bg: rgba(255, 255, 255, 0.11);
         --card-border: rgba(255, 255, 255, 0.15);
@@ -35,14 +39,16 @@
         --on-surface-var: rgba(240, 242, 248, 0.72);
         --outline: rgba(240, 242, 248, 0.42);
         --error: #ffb4ab;
+        --scroll-thumb: rgba(240, 242, 248, 0.28);
       }
     }
 
     @supports (color: light-dark(white, black)) {
       :root {
-        --card-bg: light-dark(rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.075));
+        --shell-bg: light-dark(rgba(246, 248, 253, 0.58), rgba(22, 25, 32, 0.54));
+        --card-bg: light-dark(rgba(255, 255, 255, 0.44), rgba(255, 255, 255, 0.075));
         --pill-bg: light-dark(rgba(0, 0, 0, 0.065), rgba(255, 255, 255, 0.11));
-        --card-border: light-dark(rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.15));
+        --card-border: light-dark(rgba(255, 255, 255, 0.56), rgba(255, 255, 255, 0.15));
         --primary: light-dark(rgba(0, 106, 255, 0.92), rgba(62, 144, 255, 0.92));
         --on-primary: light-dark(#ffffff, #001e43);
         --primary-text: light-dark(#0056cc, #9cc2ff);
@@ -50,6 +56,7 @@
         --on-surface-var: light-dark(rgba(20, 22, 28, 0.68), rgba(240, 242, 248, 0.72));
         --outline: light-dark(rgba(20, 22, 28, 0.40), rgba(240, 242, 248, 0.42));
         --error: light-dark(#dc2626, #ffb4ab);
+        --scroll-thumb: light-dark(rgba(20, 22, 28, 0.28), rgba(240, 242, 248, 0.28));
       }
     }
 
@@ -63,12 +70,13 @@
       margin: 0;
       padding: 0;
       width: 392px;
-      background: transparent;
+      background: var(--shell-bg);
       color: var(--on-surface);
       font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
       font-size: 13px;
       line-height: 1.35;
       overflow: hidden;
+      accent-color: var(--primary);
     }
 
     button, select, input {
@@ -82,7 +90,32 @@
     }
 
     #app {
+      width: 100%;
+      max-height: var(--max-h);
+      overflow-y: auto;
+      overflow-x: hidden;
+      scrollbar-width: thin;
+      scrollbar-color: var(--scroll-thumb) transparent;
+    }
+
+    @supports not (scrollbar-color: auto) {
+      #app { scrollbar-width: auto; }
+      #app::-webkit-scrollbar { width: 6px; }
+      #app::-webkit-scrollbar-thumb {
+        background: var(--scroll-thumb);
+        border-radius: 999px;
+      }
+      #app::-webkit-scrollbar-track { background: transparent; }
+    }
+
+    #app-content {
       padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .screen {
       display: flex;
       flex-direction: column;
       gap: 11px;
@@ -169,6 +202,7 @@
       font-weight: 500;
       color: var(--on-surface-var);
       font-variant-numeric: tabular-nums;
+      min-height: 17px;
     }
 
     .link-btn {
@@ -238,6 +272,9 @@
       cursor: pointer;
       transition: background 0.14s ease, color 0.14s ease;
     }
+    .seg-btn:hover:not(.active) {
+      filter: brightness(1.06);
+    }
     .seg-btn.active {
       background: var(--primary);
       color: var(--on-primary);
@@ -263,6 +300,9 @@
     .chip.active {
       background: var(--primary);
       color: var(--on-primary);
+    }
+    .chip.danger {
+      color: var(--error);
     }
 
     .row {
@@ -291,6 +331,7 @@
       align-items: center;
       gap: 10px;
       min-width: 0;
+      flex: 1;
     }
 
     .row-icon {
@@ -309,8 +350,20 @@
       gap: 1px;
       min-width: 0;
     }
-    .row-title { font-size: 13px; color: var(--on-surface); }
-    .row-sub { font-size: 11.5px; color: var(--on-surface-var); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .row-title {
+      font-size: 13px;
+      color: var(--on-surface);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .row-sub {
+      font-size: 11.5px;
+      color: var(--on-surface-var);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
     .row-sub.accent { color: var(--primary-text); }
 
     .switch-btn {
@@ -344,6 +397,21 @@
       transform: translateX(20px);
     }
 
+    #expanded-sections {
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    @keyframes fadeReveal {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    #expanded-sections:not([hidden]) {
+      animation: fadeReveal 0.16s ease-out;
+    }
+
     .expand-bar {
       width: 100%;
       height: 24px;
@@ -358,6 +426,24 @@
     }
     .expand-bar:hover {
       background: var(--pill-bg);
+    }
+
+    #expand-chevron {
+      transition: transform 0.18s ease;
+    }
+    .expand-bar[aria-expanded="true"] #expand-chevron {
+      transform: rotate(180deg);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #expanded-sections:not([hidden]),
+      #expand-chevron,
+      .seg-btn,
+      .switch-btn,
+      .switch-thumb {
+        animation: none !important;
+        transition: none !important;
+      }
     }
 
     .subview-head {
@@ -431,244 +517,300 @@
       gap: 8px;
     }
 
+    .dual-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .sel-compact {
+      background: var(--pill-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      padding: 4px 8px;
+      color: var(--primary-text);
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .sel-compact option {
+      background: Canvas;
+      color: CanvasText;
+    }
+
     [hidden] { display: none !important; }
   </style>
 </head>
 <body>
   <main id="app">
-    <div id="banner" class="banner" hidden>
-      <span id="banner-text"></span>
-      <button type="button" id="banner-close" aria-label="Dismiss">✕</button>
-    </div>
+    <div id="app-content">
+      <div id="banner" class="banner" hidden>
+        <span id="banner-text"></span>
+        <button type="button" id="banner-close" aria-label="Dismiss">✕</button>
+      </div>
 
-    <!-- MAIN SCREEN -->
-    <section id="screen-main" style="display:flex;flex-direction:column;gap:11px;">
-      <div class="card header-card">
-        <img class="buds-img" src="{{BUDS_IMG}}" alt="realme Buds T310">
-        <div class="header-info">
-          <div class="header-top">
-            <div id="device-name" class="device-name">realme Buds T310</div>
-            <button type="button" id="status-pill" class="status-pill">
-              <span id="status-dot" class="dot"></span>
-              <span id="status-label">Disconnected</span>
+      <!-- MAIN SCREEN -->
+      <section id="screen-main" class="screen">
+        <div class="card header-card">
+          <img class="buds-img" src="{{BUDS_IMG}}" alt="realme Buds T310">
+          <div class="header-info">
+            <div class="header-top">
+              <div id="device-name" class="device-name">realme Buds T310</div>
+              <button type="button" id="status-pill" class="status-pill" title="Click to refresh connection">
+                <span id="status-dot" class="dot"></span>
+                <span id="status-label">Disconnected</span>
+              </button>
+            </div>
+            <div id="battery-row" class="battery-row"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="section-head">
+            <span>Noise control</span>
+            <span id="anc-label" class="accent-label">Off</span>
+          </div>
+          <div class="seg-grid" role="tablist" aria-label="Noise control">
+            <button type="button" class="seg-btn" data-anc="ANC">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8 10v4M12 7v10M16 10v4"/></svg>
+              <span>ANC</span>
+            </button>
+            <button type="button" class="seg-btn active" data-anc="Off">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>
+              <span>Off</span>
+            </button>
+            <button type="button" class="seg-btn" data-anc="Transparency">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8.5a6.5 6.5 0 1 1 13 0c0 6-6 6-6 10a3.5 3.5 0 1 1-7 0"/><path d="M15 8.5a2.5 2.5 0 0 0-5 0v1a2 2 0 1 1 0 4"/></svg>
+              <span>Transparency</span>
             </button>
           </div>
-          <div id="battery-row" class="battery-row"></div>
+          <div id="anc-extras" class="sub-pills" hidden>
+            <button type="button" class="chip" data-depth="Light">Light</button>
+            <button type="button" class="chip" data-depth="Medium">Medium</button>
+            <button type="button" class="chip active" data-depth="Deep">Deep</button>
+            <button type="button" class="chip" id="wind-chip" style="margin-left:auto;">Wind</button>
+          </div>
         </div>
-      </div>
 
-      <div class="card">
-        <div class="section-head">
-          <span>Noise control</span>
-          <span id="anc-label" class="accent-label">Off</span>
-        </div>
-        <div class="seg-grid" role="tablist" aria-label="Noise control">
-          <button type="button" class="seg-btn" data-anc="ANC">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8 12h.01M12 8v8M16 12h.01"/></svg>
-            <span>ANC</span>
-          </button>
-          <button type="button" class="seg-btn active" data-anc="Off">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>
-            <span>Off</span>
-          </button>
-          <button type="button" class="seg-btn" data-anc="Transparency">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8.5a6.5 6.5 0 1 1 13 0c0 6-6 6-6 10a3.5 3.5 0 1 1-7 0"/><path d="M15 8.5a2.5 2.5 0 0 0-5 0v1a2 2 0 1 1 0 4"/></svg>
-            <span>Transparency</span>
-          </button>
-        </div>
-        <div id="anc-extras" class="sub-pills" hidden>
-          <button type="button" class="chip" data-depth="Light">Light</button>
-          <button type="button" class="chip" data-depth="Medium">Medium</button>
-          <button type="button" class="chip active" data-depth="Deep">Deep</button>
-          <button type="button" class="chip" id="wind-chip" style="margin-left:auto;">Wind</button>
-        </div>
-      </div>
+        <div id="expanded-sections" hidden>
+          <div class="card">
+            <div class="section-head"><span>Sound effects</span></div>
 
-      <div id="expanded-sections" style="display:flex;flex-direction:column;gap:11px;" hidden>
-        <div class="card">
+            <div class="row">
+              <div class="row-left">
+                <span class="row-icon">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/><path d="M5 17l.9 2.1L8 20l-2.1.9L5 23l-.9-2.1L2 20l2.1-.9z"/></svg>
+                </span>
+                <span class="row-title">Dynamic audio</span>
+              </div>
+              <button type="button" role="switch" aria-checked="false" aria-label="Dynamic audio" id="toggle-dynamic" class="switch-btn"><span class="switch-thumb"></span></button>
+            </div>
+
+            <button type="button" class="row-btn" data-nav="eq">
+              <div class="row-left">
+                <span class="row-icon">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20v-7M10 20V8M15 20v-5M20 20V4"/></svg>
+                </span>
+                <div class="row-text">
+                  <span class="row-title">EQ mode</span>
+                  <span id="eq-sub" class="row-sub accent">Clear Bass</span>
+                </div>
+              </div>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--on-surface-var);flex-shrink:0;"><polyline points="9 18 15 12 9 6"/></svg>
+            </button>
+
+            <button type="button" class="row-btn" data-nav="spatial">
+              <div class="row-left">
+                <span class="row-icon">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3"/><path d="M6.5 19a5.5 5.5 0 0 1 11 0"/><path d="M18.5 5.5a7 7 0 0 1 0 7M21 3a10.5 10.5 0 0 1 0 12"/></svg>
+                </span>
+                <div class="row-text">
+                  <span class="row-title">Spatial Audio</span>
+                  <span id="spatial-sub" class="row-sub">Off · 360° surround</span>
+                </div>
+              </div>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--on-surface-var);flex-shrink:0;"><polyline points="9 18 15 12 9 6"/></svg>
+            </button>
+
+            <div class="row">
+              <div class="row-left">
+                <span class="row-icon">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9.5 9.5 0 0 1 0 13"/></svg>
+                </span>
+                <span class="row-title">Volume enhancer</span>
+              </div>
+              <button type="button" role="switch" aria-checked="false" aria-label="Volume enhancer" id="toggle-volume" class="switch-btn"><span class="switch-thumb"></span></button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="section-head"><span>Device &amp; modes</span></div>
+
+            <button type="button" class="row-btn" data-nav="dual">
+              <div class="row-left">
+                <span class="row-icon">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="12" height="9" rx="2"/><rect x="9" y="11" width="12" height="9" rx="2"/></svg>
+                </span>
+                <div class="row-text">
+                  <span class="row-title">Dual-device connection</span>
+                  <span id="dual-sub" class="row-sub accent">Enabled</span>
+                </div>
+              </div>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--on-surface-var);flex-shrink:0;"><polyline points="9 18 15 12 9 6"/></svg>
+            </button>
+
+            <div class="row">
+              <div class="row-left">
+                <span class="row-icon">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="5"/><path d="M6 12h4M8 10v4"/><circle cx="15.5" cy="11" r=".8" fill="currentColor"/><circle cx="17.5" cy="13" r=".8" fill="currentColor"/></svg>
+                </span>
+                <div class="row-text">
+                  <span class="row-title">Game mode</span>
+                  <span class="row-sub">Low-latency audio sync</span>
+                </div>
+              </div>
+              <button type="button" role="switch" aria-checked="false" aria-label="Game mode" id="toggle-game" class="switch-btn"><span class="switch-thumb"></span></button>
+            </div>
+
+            <div class="seg-grid" style="padding-top:2px;">
+              <button type="button" class="seg-btn" data-nav="mindflow">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12c2.2-5 4.4-5 6.6 0s4.4 5 6.6 0 3.3-3 4.8 0"/></svg>
+                <span>MindFlow</span>
+              </button>
+              <button type="button" class="seg-btn" data-nav="fit">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8.5a6.5 6.5 0 1 1 13 0"/><path d="M10 12l2 2 4-4"/><path d="M8 16.5a3 3 0 0 1-3 3"/></svg>
+                <span>Fit test</span>
+              </button>
+              <button type="button" class="seg-btn" data-nav="gestures">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10 11V4.5a1.5 1.5 0 0 1 3 0V11"/><path d="M13 10.5V9a1.5 1.5 0 0 1 3 0v2"/><path d="M16 11.5V10.5a1.5 1.5 0 0 1 3 0v4.5a5 5 0 0 1-5 5h-2a5 5 0 0 1-4.5-2.8L5.6 13a1.4 1.4 0 0 1 2.2-1.6L10 13"/></svg>
+                <span>Gestures</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <button type="button" id="expand-bar" class="expand-bar" aria-expanded="false" aria-label="Show more controls">
+          <svg id="expand-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+      </section>
+
+      <!-- EQ MODE -->
+      <section id="screen-eq" class="screen" hidden>
+        <div class="subview-head">
+          <button type="button" class="back-btn" data-nav="main" aria-label="Back">←</button>
+          <span class="subview-title">EQ mode</span>
+        </div>
+        <div class="card" id="eq-presets-card">
           <div class="section-head"><span>Sound effects</span></div>
-
-          <div class="row">
-            <div class="row-left">
-              <span class="row-icon">✦</span>
-              <span class="row-title">Dynamic audio</span>
-            </div>
-            <button type="button" role="switch" aria-checked="false" id="toggle-dynamic" class="switch-btn"><span class="switch-thumb"></span></button>
-          </div>
-
-          <button type="button" class="row-btn" data-nav="eq">
-            <div class="row-left">
-              <span class="row-icon">ılı</span>
-              <div class="row-text">
-                <span class="row-title">EQ mode</span>
-                <span id="eq-sub" class="row-sub accent">Clear Bass</span>
-              </div>
-            </div>
-            <span style="color:var(--on-surface-var);">›</span>
-          </button>
-
-          <button type="button" class="row-btn" data-nav="spatial">
-            <div class="row-left">
-              <span class="row-icon">◎</span>
-              <div class="row-text">
-                <span class="row-title">Spatial Audio</span>
-                <span id="spatial-sub" class="row-sub">Off · 360° surround</span>
-              </div>
-            </div>
-            <span style="color:var(--on-surface-var);">›</span>
-          </button>
-
-          <div class="row">
-            <div class="row-left">
-              <span class="row-icon">🔊</span>
-              <span class="row-title">Volume enhancer</span>
-            </div>
-            <button type="button" role="switch" aria-checked="false" id="toggle-volume" class="switch-btn"><span class="switch-thumb"></span></button>
-          </div>
+          <button type="button" class="eq-opt" data-eq="0"><span>Original sound</span><span class="radio-dot"></span></button>
+          <button type="button" class="eq-opt" data-eq="1"><span>Deep Bass</span><span class="radio-dot"></span></button>
+          <button type="button" class="eq-opt" data-eq="2"><span>Serenade</span><span class="radio-dot"></span></button>
+          <button type="button" class="eq-opt active" data-eq="3"><span>Clear Bass</span><span class="radio-dot"></span></button>
         </div>
-
         <div class="card">
-          <div class="section-head"><span>Device &amp; modes</span></div>
+          <div class="section-head"><span>Dynamic sound tuning</span><span style="font-family:monospace;font-size:11px;">-5 to +5</span></div>
+          <div class="slider-row"><label>Low</label><input type="range" min="-5" max="5" step="1" data-band="1"><span class="slider-val" id="band-val-1">0</span></div>
+          <div class="slider-row"><label>Mid</label><input type="range" min="-5" max="5" step="1" data-band="2"><span class="slider-val" id="band-val-2">0</span></div>
+          <div class="slider-row"><label>High</label><input type="range" min="-5" max="5" step="1" data-band="3"><span class="slider-val" id="band-val-3">0</span></div>
+        </div>
+      </section>
 
-          <button type="button" class="row-btn" data-nav="dual">
-            <div class="row-left">
-              <span class="row-icon">⧉</span>
-              <div class="row-text">
-                <span class="row-title">Dual-device connection</span>
-                <span id="dual-sub" class="row-sub accent">Enabled</span>
-              </div>
-            </div>
-            <span style="color:var(--on-surface-var);">›</span>
-          </button>
+      <!-- SPATIAL AUDIO -->
+      <section id="screen-spatial" class="screen" hidden>
+        <div class="subview-head">
+          <button type="button" class="back-btn" data-nav="main" aria-label="Back">←</button>
+          <span class="subview-title">Spatial Audio</span>
+        </div>
+        <div class="card" style="align-items:center;text-align:center;padding:18px 14px;">
+          <div style="width:68px;height:68px;border-radius:50%;background:var(--pill-bg);display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:600;color:var(--primary-text);">360°</div>
+          <button type="button" id="spatial-listen" class="pill-btn">Listen</button>
+          <div class="grid-2" style="width:100%;">
+            <button type="button" class="seg-btn active" id="spatial-off">Off</button>
+            <button type="button" class="seg-btn" id="spatial-on">Turn on</button>
+          </div>
+        </div>
+        <p style="margin:0;padding:0 4px;font-size:12px;color:var(--on-surface-var);">Spatial audio rendering places you in an immersive 360° sound environment for supported apps.</p>
+      </section>
 
+      <!-- DUAL DEVICE -->
+      <section id="screen-dual" class="screen" hidden>
+        <div class="subview-head">
+          <button type="button" class="back-btn" data-nav="main" aria-label="Back">←</button>
+          <span class="subview-title">Dual-device connection</span>
+        </div>
+        <div class="card">
           <div class="row">
-            <div class="row-left">
-              <span class="row-icon">🎮</span>
-              <div class="row-text">
-                <span class="row-title">Game mode</span>
-                <span class="row-sub">Low-latency audio sync</span>
-              </div>
-            </div>
-            <button type="button" role="switch" aria-checked="false" id="toggle-game" class="switch-btn"><span class="switch-thumb"></span></button>
-          </div>
-
-          <div class="seg-grid" style="padding-top:2px;">
-            <button type="button" class="seg-btn" data-nav="mindflow"><span>∿</span><span>MindFlow</span></button>
-            <button type="button" class="seg-btn" data-nav="fit"><span>⌁</span><span>Fit test</span></button>
-            <button type="button" class="seg-btn" data-nav="gestures"><span>☝</span><span>Gestures</span></button>
+            <div class="row-text"><span class="row-title" style="font-weight:600;">Dual-device connection</span><span class="row-sub">Switch audio seamlessly between 2 devices</span></div>
+            <button type="button" role="switch" aria-checked="true" aria-label="Dual-device connection" id="toggle-dual" class="switch-btn"><span class="switch-thumb"></span></button>
           </div>
         </div>
-      </div>
-
-      <button type="button" id="expand-bar" class="expand-bar" aria-expanded="false" aria-label="Show more controls">
-        <svg id="expand-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-      </button>
-    </section>
-
-    <!-- EQ MODE -->
-    <section id="screen-eq" style="display:flex;flex-direction:column;gap:11px;" hidden>
-      <div class="subview-head">
-        <button type="button" class="back-btn" data-nav="main">←</button>
-        <span class="subview-title">EQ mode</span>
-      </div>
-      <div class="card" id="eq-presets-card">
-        <div class="section-head"><span>Sound effects</span></div>
-        <button type="button" class="eq-opt" data-eq="0"><span>Original sound</span><span class="radio-dot"></span></button>
-        <button type="button" class="eq-opt" data-eq="1"><span>Deep Bass</span><span class="radio-dot"></span></button>
-        <button type="button" class="eq-opt" data-eq="2"><span>Serenade</span><span class="radio-dot"></span></button>
-        <button type="button" class="eq-opt active" data-eq="3"><span>Clear Bass</span><span class="radio-dot"></span></button>
-      </div>
-      <div class="card">
-        <div class="section-head"><span>Dynamic sound tuning</span><span style="font-family:monospace;font-size:11px;">-5 to +5</span></div>
-        <div class="slider-row"><label>Low</label><input type="range" min="-5" max="5" step="1" data-band="1"><span class="slider-val" id="band-val-1">0</span></div>
-        <div class="slider-row"><label>Mid</label><input type="range" min="-5" max="5" step="1" data-band="2"><span class="slider-val" id="band-val-2">0</span></div>
-        <div class="slider-row"><label>High</label><input type="range" min="-5" max="5" step="1" data-band="3"><span class="slider-val" id="band-val-3">0</span></div>
-      </div>
-    </section>
-
-    <!-- SPATIAL AUDIO -->
-    <section id="screen-spatial" style="display:flex;flex-direction:column;gap:11px;" hidden>
-      <div class="subview-head">
-        <button type="button" class="back-btn" data-nav="main">←</button>
-        <span class="subview-title">Spatial Audio</span>
-      </div>
-      <div class="card" style="align-items:center;text-align:center;padding:18px 14px;">
-        <div style="width:68px;height:68px;border-radius:50%;background:var(--pill-bg);display:flex;align-items:center;justify-content:center;font-size:26px;color:var(--primary-text);">360°</div>
-        <button type="button" id="spatial-listen" class="pill-btn">Listen</button>
-        <div class="grid-2" style="width:100%;">
-          <button type="button" class="seg-btn active" id="spatial-off">Off</button>
-          <button type="button" class="seg-btn" id="spatial-on">Turn on</button>
+        <div class="card">
+          <div class="section-head"><span>Connection history</span></div>
+          <div id="dual-list" style="display:flex;flex-direction:column;gap:8px;"></div>
         </div>
-      </div>
-      <p style="margin:0;padding:0 4px;font-size:12px;color:var(--on-surface-var);">Spatial audio rendering places you in an immersive 360° sound environment for supported apps.</p>
-    </section>
+      </section>
 
-    <!-- DUAL DEVICE -->
-    <section id="screen-dual" style="display:flex;flex-direction:column;gap:11px;" hidden>
-      <div class="subview-head">
-        <button type="button" class="back-btn" data-nav="main">←</button>
-        <span class="subview-title">Dual-device connection</span>
-      </div>
-      <div class="card">
-        <div class="row">
-          <div class="row-text"><span class="row-title" style="font-weight:600;">Dual-device connection</span><span class="row-sub">Switch audio seamlessly between 2 devices</span></div>
-          <button type="button" role="switch" aria-checked="true" id="toggle-dual" class="switch-btn"><span class="switch-thumb"></span></button>
+      <!-- MINDFLOW -->
+      <section id="screen-mindflow" class="screen" hidden>
+        <div class="subview-head">
+          <button type="button" class="back-btn" data-nav="main" aria-label="Back">←</button>
+          <span class="subview-title">MindFlow Mode</span>
         </div>
-      </div>
-      <div class="card">
-        <div class="section-head"><span>Connection history</span></div>
-        <div id="dual-list" style="display:flex;flex-direction:column;gap:8px;"></div>
-      </div>
-    </section>
+        <div class="card">
+          <p style="margin:0;font-size:12px;color:var(--on-surface-var);">Ambient soundscapes tuned for deep focus and calm rest.</p>
+          <div class="grid-2">
+            <button type="button" class="seg-btn mf-btn" data-track="Rain &amp; Thunder">Rain &amp; Thunder</button>
+            <button type="button" class="seg-btn mf-btn" data-track="Ocean Waves">Ocean Waves</button>
+            <button type="button" class="seg-btn mf-btn" data-track="Forest Night">Forest Night</button>
+            <button type="button" class="seg-btn mf-btn" data-track="White Noise">White Noise</button>
+          </div>
+        </div>
+      </section>
 
-    <!-- MINDFLOW -->
-    <section id="screen-mindflow" style="display:flex;flex-direction:column;gap:11px;" hidden>
-      <div class="subview-head">
-        <button type="button" class="back-btn" data-nav="main">←</button>
-        <span class="subview-title">MindFlow Mode</span>
-      </div>
-      <div class="card">
-        <p style="margin:0;font-size:12px;color:var(--on-surface-var);">Ambient soundscapes tuned for deep focus and calm rest.</p>
+      <!-- FIT TEST -->
+      <section id="screen-fit" class="screen" hidden>
+        <div class="subview-head">
+          <button type="button" class="back-btn" data-nav="main" aria-label="Back">←</button>
+          <span class="subview-title">Earbud fit test</span>
+        </div>
+        <div class="card" style="align-items:center;text-align:center;padding:18px 14px;">
+          <p id="fit-desc" style="margin:0;font-size:12px;color:var(--on-surface-var);">Ensure both earbuds are seated snugly to verify acoustic seal and bass response.</p>
+          <div id="fit-results" class="grid-2" style="width:100%;" hidden></div>
+          <button type="button" id="fit-start" class="pill-btn primary">Start Fit Test</button>
+        </div>
+      </section>
+
+      <!-- GESTURES -->
+      <section id="screen-gestures" class="screen" hidden>
+        <div class="subview-head">
+          <button type="button" class="back-btn" data-nav="main" aria-label="Back">←</button>
+          <span class="subview-title">Gestures</span>
+        </div>
         <div class="grid-2">
-          <button type="button" class="seg-btn mf-btn" data-track="Rain &amp; Thunder">Rain &amp; Thunder</button>
-          <button type="button" class="seg-btn mf-btn" data-track="Ocean Waves">Ocean Waves</button>
-          <button type="button" class="seg-btn mf-btn" data-track="Forest Night">Forest Night</button>
-          <button type="button" class="seg-btn mf-btn" data-track="White Noise">White Noise</button>
+          <button type="button" class="seg-btn active" data-side="1">Left earbud</button>
+          <button type="button" class="seg-btn" data-side="2">Right earbud</button>
         </div>
-      </div>
-    </section>
-
-    <!-- FIT TEST -->
-    <section id="screen-fit" style="display:flex;flex-direction:column;gap:11px;" hidden>
-      <div class="subview-head">
-        <button type="button" class="back-btn" data-nav="main">←</button>
-        <span class="subview-title">Earbud fit test</span>
-      </div>
-      <div class="card" style="align-items:center;text-align:center;padding:18px 14px;">
-        <p id="fit-desc" style="margin:0;font-size:12px;color:var(--on-surface-var);">Ensure both earbuds are seated snugly to verify acoustic seal and bass response.</p>
-        <div id="fit-results" class="grid-2" style="width:100%;" hidden></div>
-        <button type="button" id="fit-start" class="pill-btn primary">Start Fit Test</button>
-      </div>
-    </section>
-
-    <!-- GESTURES -->
-    <section id="screen-gestures" style="display:flex;flex-direction:column;gap:11px;" hidden>
-      <div class="subview-head">
-        <button type="button" class="back-btn" data-nav="main">←</button>
-        <span class="subview-title">Gestures</span>
-      </div>
-      <div class="grid-2">
-        <button type="button" class="seg-btn active" data-side="1">Left earbud</button>
-        <button type="button" class="seg-btn" data-side="2">Right earbud</button>
-      </div>
-      <div class="card" id="gesture-rows"></div>
-      <div class="card">
-        <div class="row">
-          <button type="button" id="find-buds-btn" class="link-btn" style="margin-left:0;font-size:12.5px;">Find my earbuds</button>
-          <span id="fw-label" style="font-family:monospace;font-size:11px;color:var(--on-surface-var);"></span>
+        <div class="card" id="gesture-rows"></div>
+        <div class="card">
+          <div class="section-head"><span>Touch &amp; hold noise cycle</span></div>
+          <div class="seg-grid">
+            <button type="button" class="seg-btn" data-cycle-bit="3">ANC</button>
+            <button type="button" class="seg-btn" data-cycle-bit="0">Off</button>
+            <button type="button" class="seg-btn" data-cycle-bit="1">Transparency</button>
+          </div>
         </div>
-      </div>
-    </section>
+        <div class="card">
+          <div class="row">
+            <button type="button" id="find-buds-btn" class="link-btn" style="margin-left:0;font-size:12.5px;">Find my earbuds</button>
+            <span id="fw-label" style="font-family:monospace;font-size:11px;color:var(--on-surface-var);"></span>
+          </div>
+          <div class="row">
+            <span class="row-title" style="font-size:12.5px;">Run at Windows startup</span>
+            <button type="button" role="switch" aria-checked="false" aria-label="Run at Windows startup" id="toggle-startup" class="switch-btn"><span class="switch-thumb"></span></button>
+          </div>
+        </div>
+      </section>
+    </div>
   </main>
 
   <script>
@@ -680,38 +822,72 @@
       { id: 4, label: 'Touch & hold (2s)', opts: [[0,'None'],[8,'Switch Noise Control'],[3,'Voice Assistant'],[17,'Game mode']] },
     ];
 
+    const appEl = document.getElementById('app');
+    const contentEl = document.getElementById('app-content');
+
     function send(action, payload = {}) {
       if (window.ipc) window.ipc.postMessage(JSON.stringify({ action, ...payload }));
     }
 
     function reportHeight() {
-      const h = Math.ceil(document.getElementById('app').getBoundingClientRect().height);
+      const h = Math.ceil(contentEl.getBoundingClientRect().height);
       if (h > 40) send('resize', { height: h });
     }
-    new ResizeObserver(reportHeight).observe(document.getElementById('app'));
+
+    window.setMaxHeight = function (maxH) {
+      if (Number.isFinite(maxH) && maxH >= 200) {
+        document.documentElement.style.setProperty('--max-h', `${Math.floor(maxH)}px`);
+      }
+    };
+
+    new ResizeObserver(reportHeight).observe(contentEl);
+
+    function setExpanded(expanded) {
+      state.expanded = expanded;
+      document.getElementById('expanded-sections').hidden = !expanded;
+      const bar = document.getElementById('expand-bar');
+      bar.setAttribute('aria-expanded', String(expanded));
+      bar.setAttribute('aria-label', expanded ? 'Show fewer controls' : 'Show more controls');
+      requestAnimationFrame(reportHeight);
+    }
 
     function setScreen(name) {
       state.screen = name;
       for (const s of ['main','eq','spatial','dual','mindflow','fit','gestures']) {
         document.getElementById('screen-' + s).hidden = (s !== name);
       }
-      reportHeight();
+      appEl.scrollTop = 0;
+      requestAnimationFrame(reportHeight);
     }
 
     window.resetToMainCollapsed = function () {
-      state.expanded = false;
-      document.getElementById('expanded-sections').hidden = true;
-      document.getElementById('expand-bar').setAttribute('aria-expanded', 'false');
-      document.getElementById('expand-chevron').innerHTML = '<polyline points="6 9 12 15 18 9"/>';
+      if (!state.expanded && state.screen === 'main') return;
+      setExpanded(false);
       setScreen('main');
     };
+
+    function deviceIconSvg(isLaptop) {
+      const ns = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(ns, 'svg');
+      svg.setAttribute('width', '15');
+      svg.setAttribute('height', '15');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('fill', 'none');
+      svg.setAttribute('stroke', 'currentColor');
+      svg.setAttribute('stroke-width', '1.9');
+      svg.setAttribute('stroke-linecap', 'round');
+      svg.setAttribute('stroke-linejoin', 'round');
+      svg.innerHTML = isLaptop
+        ? '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/>'
+        : '<rect x="6" y="2" width="12" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/>';
+      return svg;
+    }
 
     window.applyState = function (d) {
       state.data = d;
       document.getElementById('device-name').textContent = d.device_name || 'realme Buds T310';
       document.getElementById('status-label').textContent = d.connection_status;
-      const dot = document.getElementById('status-dot');
-      dot.className = 'dot ' + d.connection_status.toLowerCase();
+      document.getElementById('status-dot').className = 'dot ' + d.connection_status.toLowerCase();
 
       const banner = document.getElementById('banner');
       if (d.banner) {
@@ -758,6 +934,7 @@
       document.getElementById('toggle-volume').setAttribute('aria-checked', String(!!d.volume_enhancer));
       document.getElementById('toggle-game').setAttribute('aria-checked', String(!!d.game_mode));
       document.getElementById('toggle-dual').setAttribute('aria-checked', String(!!d.dual_device));
+      document.getElementById('toggle-startup').setAttribute('aria-checked', String(!!d.startup_enabled));
 
       document.getElementById('eq-sub').textContent = eqNames[d.eq_preset_id] || 'Clear Bass';
       document.querySelectorAll('[data-eq]').forEach(b => b.classList.toggle('active', Number(b.dataset.eq) === d.eq_preset_id));
@@ -778,28 +955,62 @@
       const dlist = document.getElementById('dual-list');
       dlist.innerHTML = '';
       if (!d.dual_devices || !d.dual_devices.length) {
-        dlist.innerHTML = '<span style="font-size:12px;color:var(--on-surface-var);">No paired device history reported yet.</span>';
+        const empty = document.createElement('span');
+        empty.style.cssText = 'font-size:12px;color:var(--on-surface-var);';
+        empty.textContent = 'No paired device history reported yet.';
+        dlist.appendChild(empty);
       } else {
         for (const dev of d.dual_devices) {
           const row = document.createElement('div');
           row.className = 'row';
-          row.innerHTML = `<div class="row-left"><span class="row-icon">${dev.is_laptop ? '💻' : '📱'}</span><span class="row-title">${dev.name || dev.display_mac}</span></div>`;
+
+          const left = document.createElement('div');
+          left.className = 'row-left';
+          const icon = document.createElement('span');
+          icon.className = 'row-icon';
+          icon.appendChild(deviceIconSvg(!!dev.is_laptop));
+          const title = document.createElement('span');
+          title.className = 'row-title';
+          title.textContent = dev.name || dev.display_mac;
+          left.appendChild(icon);
+          left.appendChild(title);
+          row.appendChild(left);
+
           const right = document.createElement('div');
+          right.className = 'dual-actions';
           if (dev.this_device) {
-            right.innerHTML = '<span style="font-size:11.5px;color:var(--primary-text);font-weight:600;">This device</span>';
+            const thisEl = document.createElement('span');
+            thisEl.style.cssText = 'font-size:11.5px;color:var(--primary-text);font-weight:600;';
+            thisEl.textContent = 'This device';
+            right.appendChild(thisEl);
           } else {
             const st = document.createElement('button');
             st.type = 'button';
             st.className = 'chip';
-            st.textContent = dev.connected ? 'Connected' : 'Connect';
+            st.textContent = dev.connected ? 'Disconnect' : 'Connect';
             st.style.color = dev.connected ? 'var(--success)' : 'var(--on-surface-var)';
             st.onclick = () => send('dualAction', { mac: dev.raw_mac, op: dev.connected ? 0 : 1 });
+
+            const fg = document.createElement('button');
+            fg.type = 'button';
+            fg.className = 'chip danger';
+            fg.textContent = 'Forget';
+            fg.onclick = () => send('dualAction', { mac: dev.raw_mac, op: 2 });
+
             right.appendChild(st);
+            right.appendChild(fg);
           }
           row.appendChild(right);
           dlist.appendChild(row);
         }
       }
+
+      // Hold cycle bits
+      const mask = Number(d.hold_cycle_mask ?? 0x0A);
+      document.querySelectorAll('[data-cycle-bit]').forEach(btn => {
+        const bit = Number(btn.dataset.cycleBit);
+        btn.classList.toggle('active', (mask & (1 << bit)) !== 0);
+      });
 
       // Fit test
       const fRes = document.getElementById('fit-results');
@@ -824,7 +1035,7 @@
       renderGestures();
       document.getElementById('find-buds-btn').textContent = d.ringing ? 'Stop ringing' : 'Find my earbuds';
       document.getElementById('fw-label').textContent = d.firmware ? `FW ${d.firmware}` : '';
-      reportHeight();
+      requestAnimationFrame(reportHeight);
     };
 
     function renderGestures() {
@@ -838,11 +1049,7 @@
         const lbl = document.createElement('span');
         lbl.textContent = act.label;
         const sel = document.createElement('select');
-        sel.style.background = 'var(--pill-bg)';
-        sel.style.border = '1px solid var(--card-border)';
-        sel.style.borderRadius = '8px';
-        sel.style.padding = '3px 6px';
-        sel.style.color = 'var(--primary-text)';
+        sel.className = 'sel-compact';
         for (const [val, text] of act.opts) {
           const o = document.createElement('option');
           o.value = val;
@@ -859,13 +1066,7 @@
 
     // Event wiring
     document.getElementById('expand-bar').onclick = () => {
-      state.expanded = !state.expanded;
-      document.getElementById('expanded-sections').hidden = !state.expanded;
-      document.getElementById('expand-bar').setAttribute('aria-expanded', String(state.expanded));
-      document.getElementById('expand-chevron').innerHTML = state.expanded
-        ? '<polyline points="18 15 12 9 6 15"/>'
-        : '<polyline points="6 9 12 15 18 9"/>';
-      reportHeight();
+      setExpanded(!state.expanded);
     };
 
     document.getElementById('status-pill').onclick = () => send('reconnect');
@@ -878,9 +1079,16 @@
     document.getElementById('toggle-volume').onclick = () => send('toggleFeature', { id: 'volume' });
     document.getElementById('toggle-game').onclick = () => send('toggleFeature', { id: 'game' });
     document.getElementById('toggle-dual').onclick = () => send('toggleFeature', { id: 'dual' });
+    document.getElementById('toggle-startup').onclick = () => send('toggleStartup');
     document.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => setScreen(b.dataset.nav));
     document.querySelectorAll('[data-eq]').forEach(b => b.onclick = () => send('setEq', { id: Number(b.dataset.eq) }));
-    document.querySelectorAll('[data-band]').forEach(inp => inp.onchange = () => send('setBassBand', { band: Number(inp.dataset.band), level: Number(inp.value) }));
+    document.querySelectorAll('[data-band]').forEach(inp => {
+      inp.oninput = () => {
+        const val = Number(inp.value);
+        document.getElementById(`band-val-${inp.dataset.band}`).textContent = val > 0 ? `+${val}` : `${val}`;
+      };
+      inp.onchange = () => send('setBassBand', { band: Number(inp.dataset.band), level: Number(inp.value) });
+    });
     document.getElementById('spatial-on').onclick = () => send('setSpatial', { on: true });
     document.getElementById('spatial-off').onclick = () => send('setSpatial', { on: false });
     document.getElementById('fit-start').onclick = () => send('fitTest');
@@ -889,6 +1097,14 @@
       state.side = Number(b.dataset.side);
       document.querySelectorAll('[data-side]').forEach(x => x.classList.toggle('active', x === b));
       renderGestures();
+    });
+    document.querySelectorAll('[data-cycle-bit]').forEach(b => b.onclick = () => {
+      const bitMask = 1 << Number(b.dataset.cycleBit);
+      const curMask = Number((state.data && state.data.hold_cycle_mask) ?? 0x0A);
+      const nextMask = (curMask & bitMask) !== 0 ? (curMask & ~bitMask) : (curMask | bitMask);
+      if (nextMask !== 0) {
+        send('setHoldCycle', { mask: nextMask });
+      }
     });
 
     // Lightweight Web Audio synth for MindFlow & Spatial Listen demo
@@ -941,6 +1157,7 @@
     });
 
     send('ready');
+    requestAnimationFrame(reportHeight);
   </script>
 </body>
 </html>

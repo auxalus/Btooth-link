@@ -598,6 +598,18 @@ pub fn anc_mask_for(mode: &str, depth: &str) -> u16 {
     }
 }
 
+pub fn hold_cycle_payload(mask: u32) -> Vec<u8> {
+    let mut bytes = vec![0x02, 0x01];
+    let byte_count = (2..=4)
+        .rev()
+        .find(|&n| ((mask >> ((n - 1) * 8)) & 0xFF) != 0)
+        .unwrap_or(1);
+    for i in 0..byte_count {
+        bytes.push(((mask >> (i * 8)) & 0xFF) as u8);
+    }
+    bytes
+}
+
 pub fn decode_anc_mask(mask: u32) -> (&'static str, &'static str) {
     if (mask & 0x02) != 0 {
         ("Transparency", "Deep")
@@ -654,6 +666,7 @@ pub struct AppState {
     pub fit_left: Option<u8>,
     pub fit_right: Option<u8>,
     pub ringing: bool,
+    pub startup_enabled: bool,
 }
 
 impl Default for AppState {
@@ -693,6 +706,7 @@ impl Default for AppState {
             fit_left: None,
             fit_right: None,
             ringing: false,
+            startup_enabled: false,
         }
     }
 }
@@ -886,5 +900,7 @@ mod tests {
         assert_eq!(state.visible_left, None);
         assert_eq!(state.visible_right.as_deref(), Some("R 100%"));
         assert_eq!(state.visible_case, None);
+
+        assert_eq!(hold_cycle_payload(0x0A), vec![0x02, 0x01, 0x0A]);
     }
 }
